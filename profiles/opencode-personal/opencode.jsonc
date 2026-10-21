@@ -1,0 +1,33 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  // Personal profile. Work sessions use the separate Claude Code profile.
+  "username": "duchoang",
+  "update": "notify",
+
+  // Superpowers provides brainstorming, planning, TDD, and review workflows.
+  // Pinned to a V2-compatible release; update deliberately.
+  "plugins": [
+    "superpowers@git+https://github.com/obra/superpowers.git#v7.0.0"
+  ],
+
+  // Skill sources:
+  // - ~/.agents/skills holds pstack + stow installed by ./install.sh skills.
+  // - dev-setup-skills is the repo-managed copy of shared/skills (stow).
+  // Listing both explicitly makes discovery independent of whether the
+  // global compatibility directory existed when the OpenCode service started.
+  "skills": [
+    "~/.agents/skills",
+    "~/.config/opencode/dev-setup-skills"
+  ],
+
+  "permissions": [
+    { "action": "read", "resource": "*.env", "effect": "ask" },
+    { "action": "read", "resource": "*.env.*", "effect": "ask" },
+    { "action": "read", "resource": "*.env.example", "effect": "allow" },
+    { "action": "shell", "resource": "sudo *", "effect": "deny" },
+    { "action": "shell", "resource": "git push --force *", "effect": "deny" },
+    { "action": "shell", "resource": "rm -rf /", "effect": "deny" },
+    { "action": "shell", "resource": "rm -rf ~", "effect": "deny" }
+  ]
+}

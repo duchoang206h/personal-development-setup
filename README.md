@@ -1,0 +1,141 @@
+# Development Setup
+
+One repo for AI coding tool configuration, with a hard boundary between work and personal contexts.
+
+The folder and repository are named `development-setup` (hyphenated) because spaces in paths make shell tooling fragile.
+
+## What this gives you
+
+| Context | Harness | Config location | Launcher | Firstmate home |
+| --- | --- | --- | --- | --- |
+| Work | Claude Code | `~/.claude-work` via `CLAUDE_CONFIG_DIR` | `claude-work` | `fm-work` |
+| Personal | OpenCode V2 | `~/.config/opencode` | `opencode` / `opencode-personal` | `fm-personal` |
+
+The separation is deliberate:
+
+- Work credentials, history, plugins, settings, and firstmate state never mix with personal ones.
+- Personal OpenCode stays the default `opencode` command.
+- Work Claude Code uses its own config directory, so `/login` in one profile cannot affect the other.
+- Firstmate gets a separate operational home per context, so projects, backlogs, and crew state do not cross the boundary.
+
+## Repo layout
+
+```text
+development-setup/
+├── install.sh                  # dispatch: personal | work | skills | firstmate | all | doctor
+├── bootstrap.sh                # personal setup in one command
+├── profiles/
+│   ├── opencode-personal/      # global OpenCode config, agents, commands
+│   └── claude-work/            # work Claude settings, agents, commands
+├── shared/
+│   └── skills/stow/            # vendored firstmate stow skill (MIT)
+├── scripts/
+│   ├── install-personal.sh
+│   ├── install-work.sh
+│   ├── install-skills.sh
+│   ├── install-firstmate.sh
+│   ├── doctor.sh
+│   ├── lib.sh
+│   └── shell/                  # claude-work, opencode-personal, fm-personal, fm-work
+└── docs/
+    ├── architecture.md
+    ├── personal-opencode.md
+    ├── work-claude.md
+    ├── firstmate.md
+    └── skills.md
+```
+
+## Quick start (personal machine)
+
+```sh
+cd ~/projects/development-setup
+
+./install.sh personal      # link OpenCode config into ~/.config/opencode
+./install.sh skills        # pstack + stow for OpenCode
+./install.sh firstmate     # clone firstmate, create personal FM_HOME, install launchers
+
+./doctor.sh
+opencode
+```
+
+`bootstrap.sh` runs the three install steps and then the doctor:
+
+```sh
+./bootstrap.sh
+```
+
+The installers are idempotent. Existing regular files are moved to
+`~/.local/state/development-setup/backups/<timestamp>/` before a symlink replaces them.
+Existing symlinks are replaced without a backup.
+
+## Quick start (work machine)
+
+Install Claude Code first, then:
+
+```sh
+git clone <this-repo> ~/projects/development-setup
+cd ~/projects/development-setup
+
+./install.sh work          # ~/.claude-work + claude-work wrapper + plugins
+./install.sh skills --target work
+./install.sh firstmate --work
+
+claude-work                # first run: sign in with the work account
+./doctor.sh
+```
+
+`install.sh work` installs the Claude plugins `superpowers@claude-plugins-official`
+and `pstack@cursor-plugins`, and links the local `stow` skill. If the work machine
+does not allow third-party plugins, remove those lines from
+`scripts/install-work.sh` and keep the repo-managed commands and settings.
+
+## Daily use
+
+```sh
+opencode                   # personal coding
+opencode-personal          # same thing, explicit name
+fm-personal                # personal firstmate (OpenCode primary)
+
+claude-work                # work Claude Code, isolated config
+fm-work                    # work firstmate (Claude Code primary)
+```
+
+Useful skills and commands:
+
+- `/poteto-mode <task>` — pstack's rigorous workflow router.
+- `/review` — read-only reviewer subagent.
+- `/ship` — verify, fix, and commit locally without pushing.
+- `/handoff` — compact the session into a handoff note.
+- `/stow` — save durable session knowledge through the stow skill.
+
+## Safety rules
+
+- This repo contains configuration only. It must never contain credentials, tokens,
+  `.env` files, session history, or firstmate state.
+- `CLAUDE_CONFIG_DIR` isolates work Claude Code. The work profile is not linked into
+  `~/.claude`.
+- Firstmate homes live under `~/.local/share/firstmate/`, outside this repo.
+- `install-work.sh` does not bypass corporate policy. If your organization manages
+  Claude Code settings, managed settings still win.
+- Review third-party skills and plugins before use. The installers pin Superpowers
+  to `v7.0.0`; pstack follows its main branch.
+
+## Updating
+
+```sh
+./install.sh personal      # re-link after changing profile files
+./install.sh skills        # update pstack and stow
+./install.sh firstmate     # create/repair the home and launchers (does not pull)
+git -C ~/projects/firstmate pull --ff-only
+```
+
+Use firstmate's `/updatefirstmate` from inside a firstmate session for its supported
+update path.
+
+## Documentation
+
+- [Architecture and boundaries](docs/architecture.md)
+- [Personal OpenCode profile](docs/personal-opencode.md)
+- [Work Claude Code profile](docs/work-claude.md)
+- [Firstmate](docs/firstmate.md)
+- [Skills and plugins](docs/skills.md)

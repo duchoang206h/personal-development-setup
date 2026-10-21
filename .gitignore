@@ -1,0 +1,27 @@
+# Secrets and machine-local state must never enter the repo.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.credentials*
+credentials.json
+
+# Harness state that can be written into config directories.
+history.jsonl
+sessions/
+projects/
+plugins/
+node_modules/
+cache/
+
+# Claude local overrides and backups.
+settings.local.json
+backups/
+*.local.json
+
+# OS/editor noise.
+.DS_Store
+Thumbs.db
+*.swp
+*~

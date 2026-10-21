@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude-work}"
+FM_ROOT="${FIRSTMATE_ROOT:-$HOME/projects/firstmate}"
+FM_HOME="${FIRSTMATE_WORK_HOME:-$HOME/.local/share/firstmate/work}"
+
+if [ ! -d "$FM_ROOT/.git" ]; then
+  echo "fm-work: firstmate checkout not found at $FM_ROOT" >&2
+  echo "Run: ~/projects/development-setup/install.sh firstmate --work" >&2
+  exit 1
+fi
+if [ ! -d "$FM_HOME" ]; then
+  echo "fm-work: firstmate home not found at $FM_HOME" >&2
+  echo "Run: ~/projects/development-setup/install.sh firstmate --work" >&2
+  exit 1
+fi
+if ! command -v claude >/dev/null 2>&1; then
+  echo "fm-work: claude is not installed or not on PATH" >&2
+  exit 127
+fi
+
+export FM_HOME
+cd "$FM_ROOT"
+exec claude "$@"
