@@ -111,6 +111,12 @@ variable "git_user_email" {
   default     = ""
 }
 
+variable "opencode_version" {
+  description = "OpenCode 2 version installed on the box."
+  type        = string
+  default     = "2.1.2"
+}
+
 variable "vpc_cidr" {
   description = "CIDR for the dedicated VPC."
   type        = string

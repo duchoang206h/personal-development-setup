@@ -20,6 +20,7 @@ repos = []
 dev_user       = "dev"
 git_user_name  = ""
 git_user_email = ""
+opencode_version = "2.1.2"
 
 # Optional network overrides.
 vpc_cidr           = "10.42.0.0/16"
