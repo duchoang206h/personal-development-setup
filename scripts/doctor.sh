@@ -85,6 +85,11 @@ if [ -f "$HOME/.agents/skills/stow/SKILL.md" ]; then
 else
   warn "stow is not installed globally (run: ./install.sh skills)"
 fi
+if [ -f "$HOME/.agents/skills/simple-english/SKILL.md" ]; then
+  ok "simple-english (OpenCode global)"
+else
+  warn "simple-english is not installed globally (run: ./install.sh skills)"
+fi
 if grep -q 'superpowers@git+' "$PROFILE/opencode.jsonc" 2>/dev/null; then
   ok "superpowers is configured as an OpenCode plugin"
 else

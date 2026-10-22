@@ -51,7 +51,7 @@ development-setup/
 cd ~/projects/development-setup
 
 ./install.sh personal      # link OpenCode config into ~/.config/opencode
-./install.sh skills        # pstack + stow for OpenCode
+./install.sh skills        # pstack, stow, and simple-english for OpenCode
 ./install.sh firstmate     # clone firstmate, create personal FM_HOME, install launchers
 
 ./doctor.sh
@@ -107,6 +107,7 @@ Useful skills and commands:
 - `/ship` — verify, fix, and commit locally without pushing.
 - `/handoff` — compact the session into a handoff note.
 - `/stow` — save durable session knowledge through the stow skill.
+- `simple-english` — rewrite docs or replies in plain English.
 
 ## Safety rules
 
@@ -124,7 +125,7 @@ Useful skills and commands:
 
 ```sh
 ./install.sh personal      # re-link after changing profile files
-./install.sh skills        # update pstack and stow
+./install.sh skills        # update pstack, stow, and simple-english
 ./install.sh firstmate     # create/repair the home and launchers (does not pull)
 git -C ~/projects/firstmate pull --ff-only
 ```

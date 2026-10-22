@@ -12,7 +12,7 @@
   ],
 
   // Skill sources:
-  // - ~/.agents/skills holds pstack + stow installed by ./install.sh skills.
+  // - ~/.agents/skills holds pstack, stow, and simple-english from ./install.sh skills.
   // - dev-setup-skills is the repo-managed copy of shared/skills (stow).
   // Listing both explicitly makes discovery independent of whether the
   // global compatibility directory existed when the OpenCode service started.

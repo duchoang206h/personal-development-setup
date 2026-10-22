@@ -15,6 +15,7 @@ and the vendored `stow` skill into `~/.config/opencode`. It also installs the
 
 - pstack, all skills, globally for OpenCode via the `skills` CLI.
 - firstmate's standalone `stow` skill globally for OpenCode.
+- The Simple English writing skill globally for OpenCode.
 
 pstack lands in `~/.agents/skills`, which OpenCode discovers automatically.
 The repo also links `shared/skills` to `~/.config/opencode/dev-setup-skills` and
@@ -65,7 +66,7 @@ opencode
 ```
 
 Inside OpenCode, ask it to list skills. You should see pstack skills, Superpowers
-skills after the plugin installs, and `stow`.
+skills after the plugin installs, `stow`, and `simple-english`.
 
 ## Update
 
