@@ -36,6 +36,20 @@ printf '%s' "$out" | grep -q 'aws ssm start-session' || fail "up did not print t
 out="$(run_cli down)"
 printf '%s' "$out" | grep -q 'aws ec2 stop-instances' || fail "down did not print stop-instances"
 
+out="$(run_cli shell)"
+printf '%s' "$out" | grep -q 'aws ssm start-session' || fail "shell did not print start-session"
+printf '%s' "$out" | grep -q 'bash' || fail "shell did not start a login shell"
+if printf '%s' "$out" | grep -q 'tmux'; then
+  fail "shell used tmux"
+fi
+
+out="$(run_cli attach)"
+printf '%s' "$out" | grep -q 'aws ssm start-session' || fail "attach did not print start-session"
+printf '%s' "$out" | grep -q 'tmux' || fail "attach did not use tmux"
+
+out="$(run_cli provider)"
+printf '%s' "$out" | grep -q '^aws$' || fail "provider did not print aws"
+
 out="$(run_cli status)"
 printf '%s' "$out" | grep -q 'instance: i-test' || fail "status did not print the instance"
 printf '%s' "$out" | grep -q 'state:' || fail "status did not print the state"
@@ -57,6 +71,19 @@ fi
 out="$(run_cli repos sync 'https://github.com/example/repo.git')"
 printf '%s' "$out" | grep -q 'aws ssm put-parameter' || fail "repos sync did not print put-parameter"
 printf '%s' "$out" | grep -q 'aws ssm send-command' || fail "repos sync did not rerun bootstrap"
+
+out="$(run_cli init)"
+printf '%s' "$out" | grep -q 'aws s3api create-bucket' || fail "init did not print create-bucket"
+printf '%s' "$out" | grep -q 'init' || fail "init did not print terraform init"
+
+out="$(run_cli plan)"
+printf '%s' "$out" | grep -q 'plan' || fail "plan did not print terraform plan"
+
+out="$(run_cli apply)"
+printf '%s' "$out" | grep -q 'apply' || fail "apply did not print terraform apply"
+
+out="$(run_cli destroy)"
+printf '%s' "$out" | grep -q 'destroy' || fail "destroy did not print terraform destroy"
 
 if run_cli unknown-command >/dev/null 2>&1; then
   fail "unknown command succeeded"

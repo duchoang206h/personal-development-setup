@@ -113,6 +113,32 @@ wait_for_ssm() {
   die "instance $id did not become SSM Online"
 }
 
+wait_for_ready() {
+  local id="$1" cmd_id status
+  log "Waiting for the bootstrap readiness marker (up to 10 minutes)"
+  # shellcheck disable=SC2016 # the SSM agent expands the command, not this shell
+  cmd_id="$(aws_capture ssm send-command \
+    --document-name AWS-RunShellScript \
+    --instance-ids "$id" \
+    --timeout-seconds 900 \
+    --parameters '{"commands":["for i in $(seq 1 60); do test -f /var/lib/cloud-agent/ready && exit 0; sleep 10; done; exit 1"]}' \
+    --query 'Command.CommandId' \
+    --output text)"
+
+  aws_capture ssm wait command-executed --command-id "$cmd_id" --instance-id "$id" >/dev/null 2>&1 || true
+  status="$(aws_capture ssm get-command-invocation \
+    --command-id "$cmd_id" \
+    --instance-id "$id" \
+    --query 'Status' \
+    --output text 2>/dev/null || true)"
+
+  if [ "$status" = "Success" ]; then
+    log "Bootstrap readiness marker found"
+  else
+    warn "bootstrap readiness marker not found; attaching to the box anyway"
+  fi
+}
+
 ssm_attach() {
   local id="$1" user
   user="$(dev_user)"
@@ -143,6 +169,7 @@ cmd_up() {
     return 0
   fi
   wait_for_ssm "$id"
+  wait_for_ready "$id"
   ssm_attach "$id"
 }
 
@@ -174,7 +201,13 @@ cmd_status() {
 }
 
 cmd_shell() {
-  ssm_attach "$(instance_id)"
+  local id user
+  id="$(instance_id)"
+  user="$(dev_user)"
+  run_aws ssm start-session \
+    --target "$id" \
+    --document-name AWS-StartInteractiveCommand \
+    --parameters "{\"command\":[\"sudo -H -u $user bash -l\"]}"
 }
 
 cmd_attach() {

@@ -1,5 +1,6 @@
 resource "aws_s3_bucket" "this" {
-  bucket = "${local.name_prefix}-${var.aws_region}"
+  bucket        = "${local.name_prefix}-${var.aws_region}"
+  force_destroy = true
 
   tags = local.common_tags
 }

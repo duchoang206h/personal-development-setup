@@ -6,7 +6,12 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/lib.sh
 source "$ROOT/scripts/lib.sh"
 
-REGION="${CLOUD_AGENT_AWS_REGION:-${AWS_REGION:-ap-southeast-1}}"
+TFVARS="$ROOT/infra/terraform/aws/terraform.tfvars"
+REGION="${CLOUD_AGENT_AWS_REGION:-${AWS_REGION:-}}"
+if [ -z "$REGION" ] && [ -r "$TFVARS" ]; then
+  REGION="$(sed -n 's/^[[:space:]]*aws_region[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$TFVARS" | head -n 1)"
+fi
+REGION="${REGION:-ap-southeast-1}"
 BACKEND_FILE="$ROOT/infra/terraform/aws/backend.hcl"
 DRY_RUN="${CLOUD_AGENT_DRY_RUN:-0}"
 

@@ -56,6 +56,7 @@ values = {
     "ready_marker": "/var/lib/cloud-agent/ready",
     "max_runtime_hours": "10",
     "opencode_version": "2.1.2",
+    "repos_json": "[]",
 }
 for key, value in values.items():
     template = template.replace("${" + key + "}", value)
@@ -69,6 +70,7 @@ if doc["users"][0]["name"] != "dev":
 paths = {entry["path"] for entry in doc["write_files"]}
 required = {
     "/etc/cloud-agent/env",
+    "/etc/cloud-agent/repos.json",
     "/usr/local/bin/cloud-agent-max-runtime-stop",
     "/etc/systemd/system/cloud-agent-bootstrap.service",
     "/etc/systemd/system/cloud-agent-max-runtime.timer",

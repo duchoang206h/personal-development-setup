@@ -31,6 +31,7 @@ resource "aws_instance" "this" {
     timezone               = var.timezone
     opencode_version       = var.opencode_version
     max_runtime_stop       = file("${path.module}/../../bootstrap/max-runtime-stop.sh")
+    repos_json             = jsonencode(var.repos)
   })
 
   user_data_replace_on_change = false

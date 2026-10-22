@@ -57,6 +57,12 @@ write_files:
       MAX_RUNTIME_HOURS=${max_runtime_hours}
       OPENCODE_VERSION=${opencode_version}
 
+  - path: /etc/cloud-agent/repos.json
+    owner: root:root
+    permissions: '0644'
+    content: |
+      ${repos_json}
+
   - path: /etc/profile.d/cloud-agent.sh
     owner: root:root
     permissions: '0644'

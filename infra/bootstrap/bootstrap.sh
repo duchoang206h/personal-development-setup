@@ -142,7 +142,13 @@ install_optional_tools() {
 clone_repos() {
   local repos_json url name dest fm_projects
   repos_json="$(param_value "$REPOS_PARAM")"
-  [ -n "$repos_json" ] && [ "$repos_json" != "None" ] || repos_json='[]'
+  if [ -z "$repos_json" ] || [ "$repos_json" = "None" ]; then
+    if [ -r /etc/cloud-agent/repos.json ]; then
+      repos_json="$(cat /etc/cloud-agent/repos.json)"
+    else
+      repos_json='[]'
+    fi
+  fi
   fm_projects="/home/${DEV_USER}/.local/share/firstmate/personal/projects"
 
   while IFS= read -r url; do
