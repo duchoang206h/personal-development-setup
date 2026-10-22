@@ -59,6 +59,38 @@ planning/TDD, real verification, small changes, and no secrets in git.
 | `/poteto <task>` | Load pstack's `poteto-mode` skill explicitly |
 | `/update-skills` | Update pstack, stow, and simple-english, then run the doctor |
 
+## Optional agent tools
+
+### nono
+
+`nono` is an OS-level sandbox for agent processes. It limits filesystem,
+network, and credential access and keeps an audit trail. The OpenCode pack
+adds a plugin and a `nono-sandbox` skill; the plugin is inert outside a nono
+session.
+
+Install the binary and the OpenCode pack:
+
+```sh
+./scripts/install-nono.sh
+```
+
+Run OpenCode inside the sandbox:
+
+```sh
+nono run --profile nolabs-ai/opencode -- opencode --standalone
+```
+
+The `--standalone` flag keeps the OpenCode server and client inside the same
+sandbox. Without it, OpenCode can connect to a background server outside the
+sandbox.
+
+On WSL2, nono reports degraded capability elevation because seccomp notify is
+unavailable. Filesystem and network restrictions still apply. nono is
+Apache-2.0 and currently pre-1.0; test it on a scratch repository first.
+
+Remove the package with `nono remove nolabs-ai/opencode`. Remove the binary by
+deleting `~/.local/bin/nono`.
+
 ## Verify
 
 ```sh

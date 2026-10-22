@@ -47,6 +47,7 @@ check_cmd npx yes
 check_cmd opencode yes
 check_cmd tmux yes
 check_cmd gh no
+check_cmd nono no
 
 if have gh; then
   if gh auth status >/dev/null 2>&1; then
@@ -133,6 +134,18 @@ if have jq; then
   ok "jq"
 else
   warn "jq is missing (needed for dispatch profiles and non-tmux backends)"
+fi
+
+printf '\nAgent tools\n'
+if have nono; then
+  ok "nono: $(nono --version 2>/dev/null || echo installed)"
+  if nono list --installed 2>/dev/null | grep -q '^nolabs-ai/opencode'; then
+    ok "nono OpenCode pack"
+  else
+    warn "nono OpenCode pack is missing (run: nono pull nolabs-ai/opencode)"
+  fi
+else
+  warn "nono is missing (run: ./scripts/install-nono.sh)"
 fi
 
 printf '\nWork Claude Code\n'
