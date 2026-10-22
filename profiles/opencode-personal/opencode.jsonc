@@ -21,6 +21,17 @@
     "~/.config/opencode/dev-setup-skills"
   ],
 
+  // Optional MCP servers. MCP tool definitions add to every request, so keep
+  // this list short and measure before enabling more.
+  "mcp": {
+    "servers": {
+      "serena": {
+        "type": "local",
+        "command": ["serena", "start-mcp-server", "--context=ide", "--project-from-cwd"]
+      }
+    }
+  },
+
   "permissions": [
     { "action": "read", "resource": "*.env", "effect": "ask" },
     { "action": "read", "resource": "*.env.*", "effect": "ask" },

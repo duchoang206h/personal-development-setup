@@ -91,6 +91,39 @@ Apache-2.0 and currently pre-1.0; test it on a scratch repository first.
 Remove the package with `nono remove nolabs-ai/opencode`. Remove the binary by
 deleting `~/.local/bin/nono`.
 
+### Serena
+
+`serena` is a semantic code MCP server. It uses language servers to expose
+symbol search, references, renames, and structured edits instead of line-based
+search and replace.
+
+Install it with `uv`:
+
+```sh
+./scripts/install-serena.sh
+```
+
+The personal OpenCode config starts it with:
+
+```jsonc
+"mcp": {
+  "servers": {
+    "serena": {
+      "type": "local",
+      "command": ["serena", "start-mcp-server", "--context=ide", "--project-from-cwd"]
+    }
+  }
+}
+```
+
+`--context=ide` reduces overlap with OpenCode's built-in tools, and
+`--project-from-cwd` activates the repository that OpenCode opened. Serena 2.1
+defaults to the REPL interface, which exposes two MCP tools. Switching to one
+tool per operation exposes many more tools and costs more context.
+
+Serena creates a local `.serena/` directory in each project. This repository
+ignores it. Serena is GPL-3.0.
+
 ## Verify
 
 ```sh

@@ -48,6 +48,7 @@ check_cmd opencode yes
 check_cmd tmux yes
 check_cmd gh no
 check_cmd nono no
+check_cmd serena no
 
 if have gh; then
   if gh auth status >/dev/null 2>&1; then
@@ -146,6 +147,16 @@ if have nono; then
   fi
 else
   warn "nono is missing (run: ./scripts/install-nono.sh)"
+fi
+if have serena; then
+  ok "serena: $(serena --version 2>/dev/null || echo installed)"
+  if grep -q '"serena"' "$CONFIG/opencode.jsonc" 2>/dev/null; then
+    ok "Serena MCP is configured"
+  else
+    warn "Serena MCP is not configured in $CONFIG/opencode.jsonc"
+  fi
+else
+  warn "serena is missing (run: ./scripts/install-serena.sh)"
 fi
 
 printf '\nWork Claude Code\n'
