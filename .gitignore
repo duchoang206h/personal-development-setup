@@ -23,6 +23,16 @@ backups/
 # Local agent tool state.
 .serena/
 
+# Terraform local state and operator-only files.
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+infra/terraform/aws/backend.hcl
+infra/terraform/aws/terraform.tfvars
+
 # OS/editor noise.
 .DS_Store
 Thumbs.db

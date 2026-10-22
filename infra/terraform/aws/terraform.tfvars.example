@@ -1,0 +1,29 @@
+# Copy to terraform.tfvars and edit. Never commit terraform.tfvars.
+
+aws_region        = "ap-southeast-1"
+project_name      = "cloud-agent"
+instance_type     = "m7g.2xlarge"
+root_volume_gb    = 100
+max_runtime_hours = 10
+stop_hour         = 7
+timezone          = "Asia/Ho_Chi_Minh"
+
+# A whole-account monthly budget. Set an email to receive 50/80/100% alerts.
+monthly_budget_usd = 100
+alert_email        = ""
+
+# Keep this empty for the first night, then clone one repo manually in tmux.
+# Example:
+# repos = ["https://github.com/you/your-project.git"]
+repos = []
+
+dev_user       = "dev"
+git_user_name  = ""
+git_user_email = ""
+
+# Optional network overrides.
+vpc_cidr           = "10.42.0.0/16"
+public_subnet_cidr = "10.42.1.0/24"
+
+log_retention_days      = 14
+artifact_retention_days = 30
