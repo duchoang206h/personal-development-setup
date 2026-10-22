@@ -57,6 +57,7 @@ planning/TDD, real verification, small changes, and no secrets in git.
 | `/ship` | Run verification, fix failures, create local commits, no push |
 | `/handoff` | Write a compact next-session handoff |
 | `/poteto <task>` | Load pstack's `poteto-mode` skill explicitly |
+| `/update-skills` | Update pstack, stow, and simple-english, then run the doctor |
 
 ## Verify
 

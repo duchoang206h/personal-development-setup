@@ -108,6 +108,7 @@ Useful skills and commands:
 - `/handoff` — compact the session into a handoff note.
 - `/stow` — save durable session knowledge through the stow skill.
 - `simple-english` — rewrite docs or replies in plain English.
+- `/update-skills` — update pstack, stow, and simple-english, then run the doctor.
 
 ## Safety rules
 

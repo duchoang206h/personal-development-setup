@@ -2,6 +2,18 @@
 
 The setup installs four things, each for a different job.
 
+## Update everything
+
+Run this command from any OpenCode session:
+
+```text
+/update-skills
+```
+
+The command runs `./install.sh skills` and then `./doctor.sh`. It updates pstack,
+stow, and simple-english. It does not update Superpowers, which is pinned, or
+firstmate, which has its own update command.
+
 ## pstack
 
 Rigorous engineering workflows by Lauren Tan, mirrored for Claude Code, Codex,
