@@ -22,7 +22,7 @@ The separation is deliberate:
 
 ```text
 development-setup/
-├── install.sh                  # dispatch: personal | work | skills | firstmate | all | doctor
+├── install.sh                  # dispatch: personal | work | skills | firstmate | tools | all | doctor
 ├── bootstrap.sh                # personal setup in one command
 ├── profiles/
 │   ├── opencode-personal/      # global OpenCode config, agents, commands
@@ -34,11 +34,14 @@ development-setup/
 │   ├── install-work.sh
 │   ├── install-skills.sh
 │   ├── install-firstmate.sh
+│   ├── install-nono.sh
+│   ├── install-serena.sh
 │   ├── doctor.sh
 │   ├── lib.sh
 │   └── shell/                  # claude-work, opencode-personal, fm-personal, fm-work
 └── docs/
     ├── architecture.md
+    ├── agent-tools.md
     ├── personal-opencode.md
     ├── work-claude.md
     ├── firstmate.md
@@ -67,6 +70,21 @@ opencode
 The installers are idempotent. Existing regular files are moved to
 `~/.local/state/development-setup/backups/<timestamp>/` before a symlink replaces them.
 Existing symlinks are replaced without a backup.
+
+## Optional agent tools
+
+The personal profile can use three optional agent tools. nono runs OpenCode
+inside an OS sandbox. Serena adds semantic code navigation. Context7 adds
+current library documentation.
+
+```sh
+./install.sh tools
+```
+
+`install.sh tools` installs nono and Serena, then runs the doctor. The personal
+configuration already contains the Context7 entry. The command does not need a
+Context7 key. See [Agent tools](docs/agent-tools.md) for context cost, removal,
+and limits.
 
 ## Quick start (work machine)
 
@@ -121,6 +139,9 @@ Useful skills and commands:
   Claude Code settings, managed settings still win.
 - Review third-party skills and plugins before use. The installers pin Superpowers
   to `v7.0.0`; pstack follows its main branch.
+- Context7 is a remote service. Prompts and library queries leave the machine
+  when the agent uses it.
+- nono is a sandbox. It lowers risk but does not prove that a command is safe.
 
 ## Updating
 
@@ -128,6 +149,7 @@ Useful skills and commands:
 ./install.sh personal      # re-link after changing profile files
 ./install.sh skills        # update pstack, stow, and simple-english
 ./install.sh firstmate     # create/repair the home and launchers (does not pull)
+./install.sh tools         # reinstall pinned nono and upgrade Serena
 git -C ~/projects/firstmate pull --ff-only
 ```
 
@@ -137,6 +159,7 @@ update path.
 ## Documentation
 
 - [Architecture and boundaries](docs/architecture.md)
+- [Agent tools](docs/agent-tools.md)
 - [Personal OpenCode profile](docs/personal-opencode.md)
 - [Work Claude Code profile](docs/work-claude.md)
 - [Firstmate](docs/firstmate.md)

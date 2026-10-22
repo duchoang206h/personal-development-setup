@@ -12,6 +12,7 @@ Commands:
   work                Link the work Claude profile into ~/.claude-work
   skills [--target]   Install pstack + stow (personal, work, or both)
   firstmate [--work]  Clone firstmate and prepare a home + launcher
+  tools               Install optional agent tools (nono + Serena)
   all                 personal + skills + firstmate + doctor (no work profile)
   doctor              Check the installed setup
   help                Show this message
@@ -22,6 +23,7 @@ Examples:
   ./install.sh work
   ./install.sh skills --target work
   ./install.sh firstmate --work
+  ./install.sh tools
 EOF
 }
 
@@ -41,6 +43,12 @@ case "${1:-}" in
   firstmate)
     shift
     exec "$ROOT/scripts/install-firstmate.sh" "$@"
+    ;;
+  tools)
+    shift
+    "$ROOT/scripts/install-nono.sh"
+    "$ROOT/scripts/install-serena.sh"
+    "$ROOT/scripts/doctor.sh"
     ;;
   all)
     shift

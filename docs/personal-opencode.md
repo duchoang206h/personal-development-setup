@@ -7,6 +7,12 @@
 ./install.sh skills
 ```
 
+The optional agent tools are separate:
+
+```sh
+./install.sh tools
+```
+
 `install.sh personal` links the config, global instructions, agents, commands,
 and the vendored `stow` skill into `~/.config/opencode`. It also installs the
 `opencode-personal` launcher.
@@ -28,6 +34,9 @@ install is removed.
 
 - Superpowers pinned to `v7.0.0` as an OpenCode plugin.
 - Local skills path for repo-managed skills.
+- Serena local MCP server for semantic code navigation.
+- Context7 remote MCP server for current library documentation.
+- See [Agent tools](agent-tools.md) for context cost and removal.
 - Conservative permission rules:
   - ask before reading `.env` files
   - deny `sudo`
@@ -155,8 +164,12 @@ disable it.
 
 ```sh
 ./doctor.sh
+opencode mcp list
 opencode
 ```
+
+`opencode mcp list` shows `serena connected` and `context7 connected` when the
+optional tools are installed and the network is available.
 
 Inside OpenCode, ask it to list skills. You should see pstack skills, Superpowers
 skills after the plugin installs, `stow`, and `simple-english`.
@@ -165,6 +178,7 @@ skills after the plugin installs, `stow`, and `simple-english`.
 
 ```sh
 ./install.sh skills
+./install.sh tools
 ```
 
 Superpowers is pinned. To move to a newer release, edit the `plugins` entry in
@@ -177,3 +191,5 @@ Stop OpenCode, then remove the symlinks in `~/.config/opencode` and the
 `~/.local/state/development-setup/backups/`. pstack is global; remove it with
 `npx skills remove -g`. Superpowers is installed by OpenCode's plugin manager;
 remove the entry from `opencode.jsonc` and restart.
+
+For optional tool removal, see [Agent tools](agent-tools.md).
