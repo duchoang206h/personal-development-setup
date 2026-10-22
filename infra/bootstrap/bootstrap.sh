@@ -125,6 +125,20 @@ install_firstmate_tools() {
   fi
 }
 
+install_optional_tools() {
+  # Keep the personal profile's MCP servers usable. This is best-effort: the
+  # box can still run OpenCode and firstmate if a tool install is unavailable.
+  if run_as_dev "curl -LsSf https://astral.sh/uv/install.sh | sh"; then
+    if run_as_dev "export PATH='/home/${DEV_USER}/.local/bin:\$PATH'; cd '/home/${DEV_USER}/development-setup' && ./install.sh tools"; then
+      log "optional agent tools installed"
+    else
+      warn "optional agent tools install failed; run ./install.sh tools inside tmux"
+    fi
+  else
+    warn "uv install failed; skipping optional agent tools"
+  fi
+}
+
 clone_repos() {
   local repos_json url name dest fm_projects
   repos_json="$(param_value "$REPOS_PARAM")"
@@ -191,6 +205,7 @@ main() {
   install_opencode
   set_npm_prefix
   run_installers
+  install_optional_tools
   install_firstmate_tools
   clone_repos
   write_ready_marker

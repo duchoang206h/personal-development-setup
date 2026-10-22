@@ -11,7 +11,7 @@ fail() {
   exit 1
 }
 
-# shellcheck source=../infra/bootstrap/entrypoint.sh
+# shellcheck disable=SC1091
 source "$ROOT/infra/bootstrap/entrypoint.sh"
 
 printf 'bundle' > "$TMP/bundle"
@@ -21,7 +21,7 @@ if verify_sha256 "$TMP/bundle" "000000000000000000000000000000000000000000000000
   fail "mismatching checksum was accepted"
 fi
 
-# shellcheck source=../infra/bootstrap/bootstrap.sh
+# shellcheck disable=SC1091
 source "$ROOT/infra/bootstrap/bootstrap.sh"
 
 [ "$(repo_name 'https://github.com/example/repo.git')" = "repo" ] || fail "repo_name did not strip .git"

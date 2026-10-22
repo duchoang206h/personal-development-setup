@@ -1,0 +1,308 @@
+#!/usr/bin/env bash
+# AWS adapter for scripts/cloud-agent. Sourced by the dispatcher.
+
+TF_DIR="${CLOUD_AGENT_TERRAFORM_DIR:-$REPO_ROOT/infra/terraform/aws}"
+TFVARS="${CLOUD_AGENT_TFVARS:-$TF_DIR/terraform.tfvars}"
+TERRAFORM_BIN="${TERRAFORM_BIN:-terraform}"
+DRY_RUN="${CLOUD_AGENT_DRY_RUN:-0}"
+
+dry_run() { [ "$DRY_RUN" = "1" ]; }
+
+run_tf() {
+  if dry_run; then
+    printf '+ %q -chdir=%q' "$TERRAFORM_BIN" "$TF_DIR"
+    printf ' %q' "$@"
+    printf '\n'
+    return 0
+  fi
+  "$TERRAFORM_BIN" -chdir="$TF_DIR" "$@"
+}
+
+run_aws() {
+  if dry_run; then
+    printf '+ aws'
+    printf ' %q' "$@"
+    printf '\n'
+    return 0
+  fi
+  AWS_REGION="$(aws_region)" aws "$@"
+}
+
+aws_capture() {
+  AWS_REGION="$(aws_region)" aws "$@"
+}
+
+tf_output() {
+  "$TERRAFORM_BIN" -chdir="$TF_DIR" output -raw "$1"
+}
+
+instance_id() {
+  if [ -n "${CLOUD_AGENT_INSTANCE_ID:-}" ]; then
+    printf '%s\n' "$CLOUD_AGENT_INSTANCE_ID"
+    return 0
+  fi
+  tf_output instance_id
+}
+
+aws_region() {
+  if [ -n "${CLOUD_AGENT_AWS_REGION:-}" ]; then
+    printf '%s\n' "$CLOUD_AGENT_AWS_REGION"
+    return 0
+  fi
+  if dry_run; then
+    printf 'ap-southeast-1\n'
+    return 0
+  fi
+  tf_output aws_region
+}
+
+log_group_name() {
+  if [ -n "${CLOUD_AGENT_LOG_GROUP:-}" ]; then
+    printf '%s\n' "$CLOUD_AGENT_LOG_GROUP"
+    return 0
+  fi
+  if dry_run; then
+    printf '/aws/cloud-agent/bootstrap\n'
+    return 0
+  fi
+  tf_output log_group_name
+}
+
+dev_user() {
+  if [ -n "${CLOUD_AGENT_DEV_USER:-}" ]; then
+    printf '%s\n' "$CLOUD_AGENT_DEV_USER"
+    return 0
+  fi
+  if dry_run; then
+    printf 'dev\n'
+    return 0
+  fi
+  tf_output dev_user
+}
+
+ssm_prefix() {
+  if [ -n "${CLOUD_AGENT_SSM_PREFIX:-}" ]; then
+    printf '%s\n' "$CLOUD_AGENT_SSM_PREFIX"
+    return 0
+  fi
+  if dry_run; then
+    printf '/cloud-agent\n'
+    return 0
+  fi
+  tf_output ssm_parameter_prefix
+}
+
+parameter_name() {
+  printf '%s/%s\n' "$(ssm_prefix)" "$1"
+}
+
+wait_for_ssm() {
+  local id="$1" ping i=0
+  while [ "$i" -lt 60 ]; do
+    ping="$(aws_capture ssm describe-instance-information \
+      --filters "Key=InstanceIds,Values=$id" \
+      --query 'InstanceInformationList[0].PingStatus' \
+      --output text 2>/dev/null || true)"
+    if [ "$ping" = "Online" ]; then
+      log "SSM is online for $id"
+      return 0
+    fi
+    sleep 5
+    i=$((i + 1))
+  done
+  die "instance $id did not become SSM Online"
+}
+
+ssm_attach() {
+  local id="$1" user
+  user="$(dev_user)"
+  run_aws ssm start-session \
+    --target "$id" \
+    --document-name AWS-StartInteractiveCommand \
+    --parameters "{\"command\":[\"sudo -H -u $user tmux new -A -s main\"]}"
+}
+
+put_secret() {
+  local name="$1" value="$2" tmp
+  tmp="$(mktemp)"
+  chmod 600 "$tmp"
+  printf '%s' "$value" | python3 -c \
+    'import json,sys; print(json.dumps({"Name": sys.argv[1], "Type": "SecureString", "Value": sys.stdin.read(), "Overwrite": True}))' \
+    "$name" > "$tmp"
+  run_aws ssm put-parameter --cli-input-json "file://$tmp"
+  rm -f "$tmp"
+}
+
+cmd_up() {
+  local id
+  id="$(instance_id)"
+  log "Starting instance $id"
+  run_aws ec2 start-instances --instance-ids "$id"
+  if dry_run; then
+    ssm_attach "$id"
+    return 0
+  fi
+  wait_for_ssm "$id"
+  ssm_attach "$id"
+}
+
+cmd_down() {
+  run_aws ec2 stop-instances --instance-ids "$(instance_id)"
+}
+
+cmd_status() {
+  local id state ping
+  id="$(instance_id)"
+
+  if dry_run; then
+    printf 'instance: %s\nregion: %s\nstate: (dry-run)\nssm: (dry-run)\nlog group: %s\n' \
+      "$id" "$(aws_region)" "$(log_group_name)"
+    return 0
+  fi
+
+  state="$(aws_capture ec2 describe-instances \
+    --instance-ids "$id" \
+    --query 'Reservations[0].Instances[0].State.Name' \
+    --output text)"
+  ping="$(aws_capture ssm describe-instance-information \
+    --filters "Key=InstanceIds,Values=$id" \
+    --query 'InstanceInformationList[0].PingStatus' \
+    --output text 2>/dev/null || true)"
+
+  printf 'instance: %s\nregion: %s\nstate: %s\nssm: %s\nlog group: %s\n' \
+    "$id" "$(aws_region)" "$state" "${ping:-Unknown}" "$(log_group_name)"
+}
+
+cmd_shell() {
+  ssm_attach "$(instance_id)"
+}
+
+cmd_attach() {
+  ssm_attach "$(instance_id)"
+}
+
+cmd_logs() {
+  run_aws logs tail "$(log_group_name)" --follow --since 1h
+}
+
+cmd_bootstrap() {
+  local id cmd_id
+  id="$(instance_id)"
+
+  if dry_run; then
+    run_aws ssm send-command \
+      --document-name AWS-RunShellScript \
+      --instance-ids "$id" \
+      --parameters '{"commands":["systemctl restart cloud-agent-bootstrap.service"]}'
+    return 0
+  fi
+
+  cmd_id="$(aws_capture ssm send-command \
+    --document-name AWS-RunShellScript \
+    --instance-ids "$id" \
+    --comment "cloud-agent bootstrap" \
+    --parameters '{"commands":["systemctl restart cloud-agent-bootstrap.service"]}' \
+    --query 'Command.CommandId' \
+    --output text)"
+
+  aws_capture ssm wait command-executed --command-id "$cmd_id" --instance-id "$id" || true
+  aws_capture ssm get-command-invocation \
+    --command-id "$cmd_id" \
+    --instance-id "$id" \
+    --query 'StandardOutputContent' \
+    --output text || true
+}
+
+cmd_secrets() {
+  case "${1:-}" in
+    push)
+      shift
+      cmd_secrets_push "$@"
+      ;;
+    *)
+      die "usage: cloud-agent secrets push"
+      ;;
+  esac
+}
+
+cmd_secrets_push() {
+  local github_param opencode_param auth
+  github_param="$(parameter_name github-token)"
+  opencode_param="$(parameter_name opencode-auth)"
+
+  if dry_run; then
+    printf 'would push %s\n' "$github_param"
+    printf 'would push %s\n' "$opencode_param"
+    return 0
+  fi
+
+  require gh
+  local token
+  token="$(gh auth token)" || die "gh auth token failed; run gh auth login"
+  put_secret "$github_param" "$token"
+
+  auth="${XDG_DATA_HOME:-$HOME/.local/share}/opencode/auth.json"
+  if [ -f "$auth" ]; then
+    put_secret "$opencode_param" "$(base64 -w0 < "$auth")"
+  else
+    warn "missing $auth; skipped OpenCode auth"
+  fi
+}
+
+cmd_repos() {
+  case "${1:-}" in
+    sync)
+      shift
+      cmd_repos_sync "$@"
+      ;;
+    *)
+      die "usage: cloud-agent repos sync [url...]"
+      ;;
+  esac
+}
+
+cmd_repos_sync() {
+  local json
+  if [ "$#" -gt 0 ]; then
+    json="$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$@")"
+    run_aws ssm put-parameter \
+      --name "$(parameter_name repos)" \
+      --type String \
+      --value "$json" \
+      --overwrite
+  else
+    if dry_run; then
+      printf 'would keep the current %s value\n' "$(parameter_name repos)"
+    fi
+  fi
+  cmd_bootstrap
+}
+
+cmd_init() {
+  "$REPO_ROOT/scripts/init-state.sh"
+  run_tf init -backend-config=backend.hcl
+}
+
+cmd_plan() {
+  local args=(plan -input=false)
+  if [ -f "$TFVARS" ]; then
+    args+=(-var-file="$TFVARS")
+  fi
+  run_tf "${args[@]}"
+}
+
+cmd_apply() {
+  local args=(apply -input=false)
+  if [ -f "$TFVARS" ]; then
+    args+=(-var-file="$TFVARS")
+  fi
+  run_tf "${args[@]}"
+}
+
+cmd_destroy() {
+  local args=(destroy)
+  if [ -f "$TFVARS" ]; then
+    args+=(-var-file="$TFVARS")
+  fi
+  run_tf "${args[@]}"
+}

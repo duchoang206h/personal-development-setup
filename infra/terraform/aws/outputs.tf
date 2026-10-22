@@ -28,6 +28,11 @@ output "ssm_parameter_prefix" {
   value       = local.ssm_prefix
 }
 
+output "dev_user" {
+  description = "Linux user that owns the agent workspace."
+  value       = var.dev_user
+}
+
 output "stop_schedule_name" {
   description = "EventBridge Scheduler schedule that stops the instance."
   value       = aws_scheduler_schedule.stop.name

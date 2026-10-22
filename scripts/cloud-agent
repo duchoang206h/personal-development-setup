@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Operator CLI for the personal cloud coding box.
+set -euo pipefail
+
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=scripts/lib.sh
+source "$ROOT/scripts/lib.sh"
+
+PROVIDER="${CLOUD_AGENT_PROVIDER:-aws}"
+
+usage() {
+  cat <<'EOF'
+usage: cloud-agent [--provider aws] <command> [args]
+
+Commands:
+  up                  Start the box, wait for SSM, attach tmux
+  down                Stop the box
+  status              Show instance and SSM status
+  shell               Open a shell as the dev user
+  attach              Attach the main tmux session
+  logs                Tail bootstrap logs
+  bootstrap           Re-run bootstrap on the box
+  secrets push        Push GitHub and OpenCode credentials to SSM
+  repos sync [url...] Update the repo list and rerun bootstrap
+  init                Create the state bucket and run terraform init
+  plan                Run terraform plan
+  apply               Run terraform apply
+  destroy             Run terraform destroy
+  provider            Print the active provider
+  help                Show this help
+
+Environment:
+  CLOUD_AGENT_PROVIDER=aws
+  CLOUD_AGENT_DRY_RUN=1
+  CLOUD_AGENT_TERRAFORM_DIR=/path/to/infra/terraform/aws
+  CLOUD_AGENT_INSTANCE_ID=i-...
+  CLOUD_AGENT_AWS_REGION=ap-southeast-1
+  CLOUD_AGENT_LOG_GROUP=/aws/cloud-agent/bootstrap
+  CLOUD_AGENT_DEV_USER=dev
+  CLOUD_AGENT_SSM_PREFIX=/cloud-agent
+EOF
+}
+
+case "${1:-}" in
+  -h|--help|help)
+    usage
+    exit 0
+    ;;
+  --provider)
+    [ $# -ge 2 ] || die "--provider needs a value"
+    PROVIDER="$2"
+    shift 2
+    ;;
+esac
+
+ADAPTER="$ROOT/scripts/providers/$PROVIDER.sh"
+[ -f "$ADAPTER" ] || die "unsupported provider: $PROVIDER (missing $ADAPTER)"
+# shellcheck source=/dev/null
+source "$ADAPTER"
+
+COMMAND="${1:-help}"
+if [ $# -gt 0 ]; then
+  shift
+fi
+
+case "$COMMAND" in
+  help|-h|--help)
+    usage
+    ;;
+  provider)
+    printf '%s\n' "$PROVIDER"
+    ;;
+  up|down|status|shell|attach|logs|bootstrap|secrets|repos|init|plan|apply|destroy)
+    "cmd_$COMMAND" "$@"
+    ;;
+  *)
+    die "unknown command: $COMMAND (run $0 --help)"
+    ;;
+esac

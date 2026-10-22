@@ -67,7 +67,9 @@ main() {
   log "Fetching bootstrap bundle s3://${BUNDLE_BUCKET}/${BUNDLE_KEY}"
   download_bundle "$archive"
   expected="$(expected_sha256)"
-  [ -n "$expected" ] && [ "$expected" != "None" ] || die "empty bootstrap checksum"
+  if [ -z "$expected" ] || [ "$expected" = "None" ]; then
+    die "empty bootstrap checksum"
+  fi
   verify_sha256 "$archive" "$expected" || die "bootstrap bundle checksum failed"
 
   log "Unpacking bundle into $repo_dir"
