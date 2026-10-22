@@ -3,7 +3,7 @@
 Date: 2026-10-22
 Spec: `docs/superpowers/specs/2026-10-22-cloud-coding-agent-design.md`
 Branch: `feat/cloud-agent`
-Status: ready for review
+Status: implemented; real AWS apply pending
 
 ## Goal
 

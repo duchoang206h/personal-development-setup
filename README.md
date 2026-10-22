@@ -29,7 +29,13 @@ development-setup/
 │   └── claude-work/            # work Claude settings, agents, commands
 ├── shared/
 │   └── skills/stow/            # vendored firstmate stow skill (MIT)
+├── infra/
+│   ├── bootstrap/              # cloud-init, entrypoint, bootstrap scripts
+│   └── terraform/aws/          # single-instance AWS stack
 ├── scripts/
+│   ├── cloud-agent             # operator CLI for the cloud box
+│   ├── init-state.sh           # create the Terraform state bucket
+│   ├── providers/aws.sh        # AWS adapter for cloud-agent
 │   ├── install-personal.sh
 │   ├── install-work.sh
 │   ├── install-skills.sh
@@ -39,9 +45,13 @@ development-setup/
 │   ├── doctor.sh
 │   ├── lib.sh
 │   └── shell/                  # claude-work, opencode-personal, fm-personal, fm-work
+├── tests/
+│   ├── bootstrap-test.sh
+│   └── cloud-agent-test.sh
 └── docs/
     ├── architecture.md
     ├── agent-tools.md
+    ├── cloud-agent.md
     ├── personal-opencode.md
     ├── work-claude.md
     ├── firstmate.md
@@ -85,6 +95,27 @@ current library documentation.
 configuration already contains the Context7 entry. The command does not need a
 Context7 key. See [Agent tools](docs/agent-tools.md) for context cost, removal,
 and limits.
+
+## Cloud coding agent (optional)
+
+The repo can provision one personal AWS box for overnight work. The box uses SSM
+only, has no inbound ports, starts manually, and stops at 07:00
+`Asia/Ho_Chi_Minh`. It reuses the same OpenCode and firstmate setup as the local
+machine.
+
+The stack needs AWS CLI v2, Terraform 1.10 or newer, and a personal AWS account.
+The first apply is an operator action. The full runbook is in
+[Cloud coding agent](docs/cloud-agent.md).
+
+```sh
+cp infra/terraform/aws/terraform.tfvars.example infra/terraform/aws/terraform.tfvars
+# Edit alert_email, git_user_name, and git_user_email first.
+./scripts/cloud-agent init
+./scripts/cloud-agent plan
+./scripts/cloud-agent apply
+./scripts/cloud-agent secrets push
+./scripts/cloud-agent up
+```
 
 ## Quick start (work machine)
 
@@ -130,8 +161,10 @@ Useful skills and commands:
 
 ## Safety rules
 
-- This repo contains configuration only. It must never contain credentials, tokens,
-  `.env` files, session history, or firstmate state.
+- This repo contains configuration and infrastructure code. It must never contain
+  credentials, tokens, `.env` files, session history, or firstmate state.
+- The cloud box is for personal use only. Never put work credentials, work
+  repositories, or employer data on it.
 - `CLAUDE_CONFIG_DIR` isolates work Claude Code. The work profile is not linked into
   `~/.claude`.
 - Firstmate homes live under `~/.local/share/firstmate/`, outside this repo.
@@ -160,6 +193,7 @@ update path.
 
 - [Architecture and boundaries](docs/architecture.md)
 - [Agent tools](docs/agent-tools.md)
+- [Cloud coding agent](docs/cloud-agent.md)
 - [Personal OpenCode profile](docs/personal-opencode.md)
 - [Work Claude Code profile](docs/work-claude.md)
 - [Firstmate](docs/firstmate.md)

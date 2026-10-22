@@ -1,8 +1,8 @@
 # Cloud coding agent: single scheduled box
 
 Date: 2026-10-22
-Status: draft for approval
-Branch: `feat/cloud-coding-agent`
+Status: approved
+Branch: `feat/cloud-agent`
 
 ## Intent
 
