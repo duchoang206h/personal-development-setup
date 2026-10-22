@@ -124,6 +124,33 @@ tool per operation exposes many more tools and costs more context.
 Serena creates a local `.serena/` directory in each project. This repository
 ignores it. Serena is GPL-3.0.
 
+### Context7
+
+`context7` is a remote MCP server that retrieves current library
+documentation. It needs no local install.
+
+The personal OpenCode config adds it with:
+
+```jsonc
+"mcp": {
+  "servers": {
+    "context7": {
+      "type": "remote",
+      "url": "https://mcp.context7.com/mcp"
+    }
+  }
+}
+```
+
+Add `use context7` to a prompt when you want the agent to consult it. A free
+Context7 account raises the rate limit. Set `CONTEXT7_API_KEY` in the
+environment and add an `Authorization: Bearer <key>` header only if you need
+that higher limit.
+
+Context7 is a remote service, so prompts and library queries leave the
+machine. It is MIT-licensed. Remove the `context7` entry from the config to
+disable it.
+
 ## Verify
 
 ```sh

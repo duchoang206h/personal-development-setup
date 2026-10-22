@@ -158,6 +158,11 @@ if have serena; then
 else
   warn "serena is missing (run: ./scripts/install-serena.sh)"
 fi
+if grep -q '"context7"' "$CONFIG/opencode.jsonc" 2>/dev/null; then
+  ok "Context7 MCP is configured"
+else
+  warn "Context7 MCP is not configured in $CONFIG/opencode.jsonc"
+fi
 
 printf '\nWork Claude Code\n'
 CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude-work}"

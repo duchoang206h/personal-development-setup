@@ -28,6 +28,10 @@
       "serena": {
         "type": "local",
         "command": ["serena", "start-mcp-server", "--context=ide", "--project-from-cwd"]
+      },
+      "context7": {
+        "type": "remote",
+        "url": "https://mcp.context7.com/mcp"
       }
     }
   },
