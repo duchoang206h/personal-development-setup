@@ -53,6 +53,9 @@ instead of growing a second configuration system.
   and git worktrees survive; the operator resumes manually.
 - Spot compute in v1. Spot termination would delete the root volume unless a
   separate persistent data volume and a reattach path exist.
+- GCP, Azure, or DigitalOcean adapters in v1. The design keeps a provider seam,
+  but each new cloud needs its own lifecycle, access, secret, storage, and
+  scheduling implementation.
 
 ## Constraints
 
@@ -186,6 +189,35 @@ before implementation.
   from S3. This keeps the setup self-contained and avoids a second remote.
 - The operator CLI is a Bash script at `scripts/cloud-agent`. It uses the AWS
   CLI and Terraform outputs. No custom service or Lambda.
+
+### Provider portability
+
+V1 targets AWS only. The provider seam is a command contract, not a framework.
+`scripts/cloud-agent` dispatches to `scripts/providers/<provider>.sh`, and that
+adapter implements `up`, `down`, `status`, `shell`, `logs`, `bootstrap`,
+`secrets push`, and `repos sync`. Provider-specific Terraform lives under
+`infra/terraform/<provider>/`. The bootstrap, firstmate home, and tmux workflow
+stay provider-neutral.
+
+A second provider is a new Terraform root, a new adapter script, and a mapping
+table. It is not a rewrite of the agent setup. The hard parts are not Terraform.
+They are access, secrets, scheduling, and persistent storage:
+
+| Concern | AWS v1 | GCP | Azure | DigitalOcean |
+| --- | --- | --- | --- | --- |
+| Compute | EC2 | Compute Engine | Virtual Machines | Droplets |
+| Shell access | SSM Session Manager | IAP TCP forwarding | Bastion or Entra ID SSH | SSH |
+| Secrets | SSM SecureString | Secret Manager | Key Vault | 1Password or SOPS |
+| Scheduling | EventBridge Scheduler | Cloud Scheduler | Logic Apps or Automation | External cron or API |
+| Object storage | S3 | Cloud Storage | Blob Storage | Spaces |
+| State | S3 backend | GCS backend | AzureRM backend | Spaces or local |
+
+The seam stays cheap because no code outside the adapter knows about SSM,
+EventBridge, or S3. Do not build the other adapters until a second provider is
+actually needed. A provider-neutral access plane such as Tailscale and a
+provider-neutral secret store such as SOPS would remove two of the four hard
+differences, but they add their own dependency and setup cost. That is a later
+decision.
 
 ## Architecture
 
@@ -357,16 +389,17 @@ root volume by default.
 
 ## Implementation outline
 
-1. `infra/terraform/`: VPC, security group, IAM role and profile, S3 buckets,
-   CloudWatch log group, EC2 instance, EventBridge Scheduler stop rule, budget,
-   outputs.
+1. `infra/terraform/aws/`: VPC, security group, IAM role and profile, S3
+   buckets, CloudWatch log group, EC2 instance, EventBridge Scheduler stop rule,
+   budget, outputs.
 2. `infra/bootstrap/cloud-init.yaml`: base packages, `dev` user, SSM agent,
    bootstrap unit, max-runtime timer, readiness marker.
 3. `infra/bootstrap/bootstrap.sh`: download bundle, verify checksum, install
    tools, restore secrets, run existing installers, clone the `repos` list,
    write marker.
-4. `scripts/cloud-agent`: `up`, `down`, `status`, `shell`, `attach`, `logs`,
-   `bootstrap`, `secrets push`, `repos sync`, `destroy`.
+4. `scripts/cloud-agent` and `scripts/providers/aws.sh`: `up`, `down`, `status`,
+   `shell`, `attach`, `logs`, `bootstrap`, `secrets push`, `repos sync`,
+   `destroy`.
 5. `scripts/init-state.sh`: create the S3 state bucket and `backend.hcl`.
 6. `docs/cloud-agent.md`: operator guide with the one-time setup, nightly
    workflow, cost notes, and teardown.
