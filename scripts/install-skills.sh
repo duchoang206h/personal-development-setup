@@ -27,6 +27,10 @@ install_opencode_skills() {
   log "Installing firstmate's standalone stow skill for OpenCode"
   npx -y skills@latest add kunchenguid/firstmate \
     --global --agent opencode --skill stow --yes
+
+  log "Installing the Simple English writing skill for OpenCode"
+  npx -y skills@latest add AminBlg/SimpleEnglish \
+    --global --agent opencode --skill simple-english --yes
 }
 
 install_work_skills() {

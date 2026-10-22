@@ -20,6 +20,9 @@ settings.local.json
 backups/
 *.local.json
 
+# Local agent tool state.
+.serena/
+
 # OS/editor noise.
 .DS_Store
 Thumbs.db

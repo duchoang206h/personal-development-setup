@@ -1,6 +1,18 @@
 # Skills and plugins
 
-The setup installs three things, each for a different job.
+The setup installs four things, each for a different job.
+
+## Update everything
+
+Run this command from any OpenCode session:
+
+```text
+/update-skills
+```
+
+The command runs `./install.sh skills` and then `./doctor.sh`. It updates pstack,
+stow, and simple-english. It does not update Superpowers, which is pinned, or
+firstmate, which has its own update command.
 
 ## pstack
 
@@ -58,6 +70,29 @@ forever.
 - Usage: `/stow`, or ask to save what was learned before a context reset.
 
 Update by replacing `shared/skills/stow/SKILL.md` from upstream.
+
+## Simple English
+
+A writing skill that turns technical text into plain English in the spirit of
+ASD-STE100 Simplified Technical English. It removes jargon, hedging, em-dashes,
+and decorative formatting. Use it for docs, READMEs, runbooks, error messages,
+and release notes.
+
+- Source: <https://github.com/AminBlg/SimpleEnglish>
+- Install: `./install.sh skills`
+- Location: `~/.agents/skills/simple-english/`
+- Usage: ask for "simple English", "plain English", "no jargon", or "STE".
+
+The installer copies the skill only. The upstream session hook and Claude output
+style are not installed. OpenCode loads the skill when the request matches.
+
+Update:
+
+```sh
+./install.sh skills
+# or
+npx -y skills@latest update --global --yes
+```
 
 ## Adding another skill pack
 

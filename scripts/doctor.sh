@@ -47,6 +47,8 @@ check_cmd npx yes
 check_cmd opencode yes
 check_cmd tmux yes
 check_cmd gh no
+check_cmd nono no
+check_cmd serena no
 
 if have gh; then
   if gh auth status >/dev/null 2>&1; then
@@ -84,6 +86,11 @@ if [ -f "$HOME/.agents/skills/stow/SKILL.md" ]; then
   ok "stow (OpenCode global)"
 else
   warn "stow is not installed globally (run: ./install.sh skills)"
+fi
+if [ -f "$HOME/.agents/skills/simple-english/SKILL.md" ]; then
+  ok "simple-english (OpenCode global)"
+else
+  warn "simple-english is not installed globally (run: ./install.sh skills)"
 fi
 if grep -q 'superpowers@git+' "$PROFILE/opencode.jsonc" 2>/dev/null; then
   ok "superpowers is configured as an OpenCode plugin"
@@ -128,6 +135,33 @@ if have jq; then
   ok "jq"
 else
   warn "jq is missing (needed for dispatch profiles and non-tmux backends)"
+fi
+
+printf '\nAgent tools\n'
+if have nono; then
+  ok "nono: $(nono --version 2>/dev/null || echo installed)"
+  if nono list --installed 2>/dev/null | grep -q '^nolabs-ai/opencode'; then
+    ok "nono OpenCode pack"
+  else
+    warn "nono OpenCode pack is missing (run: nono pull nolabs-ai/opencode)"
+  fi
+else
+  warn "nono is missing (run: ./scripts/install-nono.sh)"
+fi
+if have serena; then
+  ok "serena: $(serena --version 2>/dev/null || echo installed)"
+  if grep -q '"serena"' "$CONFIG/opencode.jsonc" 2>/dev/null; then
+    ok "Serena MCP is configured"
+  else
+    warn "Serena MCP is not configured in $CONFIG/opencode.jsonc"
+  fi
+else
+  warn "serena is missing (run: ./scripts/install-serena.sh)"
+fi
+if grep -q '"context7"' "$CONFIG/opencode.jsonc" 2>/dev/null; then
+  ok "Context7 MCP is configured"
+else
+  warn "Context7 MCP is not configured in $CONFIG/opencode.jsonc"
 fi
 
 printf '\nWork Claude Code\n'

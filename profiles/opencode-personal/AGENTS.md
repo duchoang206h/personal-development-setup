@@ -26,6 +26,8 @@ work credentials, or employer policies.
 - `pstack`: rigorous workflows. Run `/poteto-mode <task>` or load the `poteto-mode` skill.
 - `superpowers`: brainstorming, planning, TDD, debugging, and review skills.
 - `stow`: save durable session knowledge with `/stow`.
+- `simple-english`: write docs and replies in plain English. Use it for
+  runbooks, READMEs, and explanations for readers outside the field.
 - `fm-personal`: firstmate for parallel work across isolated git worktrees.
   Use it when a task naturally splits into independent pieces, not for a single small change.
 
