@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Dry-run tests for the cloud-agent CLI. No AWS or Terraform calls are made.
+# shellcheck disable=SC2030 # assignments are intentionally local to test subshells
 set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -75,6 +76,86 @@ printf '%s' "$out" | grep -q 'aws ssm send-command' || fail "repos sync did not 
 out="$(run_cli init)"
 printf '%s' "$out" | grep -q 'aws s3api create-bucket' || fail "init did not print create-bucket"
 printf '%s' "$out" | grep -q 'init' || fail "init did not print terraform init"
+
+out="$(env CLOUD_AGENT_DRY_RUN=1 CLOUD_AGENT_AWS_REGION=ap-southeast-1 CLOUD_AGENT_LOG_GROUP=/aws/cloud-agent/bootstrap CLOUD_AGENT_DEV_USER=dev CLOUD_AGENT_SSM_PREFIX=/cloud-agent "$CLI" status)"
+printf '%s' "$out" | grep -q 'instance: i-dry-run' || fail "dry-run status did not use the fallback instance id"
+
+if run_cli repos sync 'git@github.com:example/repo.git' >/dev/null 2>&1; then
+  fail "SSH repository URL was accepted"
+fi
+
+# The pre-apply secret push must work without Terraform state.
+(
+  CLOUD_AGENT_TFVARS="$TMP/terraform.tfvars"
+  # shellcheck disable=SC1090
+  source "$ROOT/scripts/lib.sh"
+  # shellcheck disable=SC1090
+  source "$ROOT/scripts/providers/aws.sh"
+  DRY_RUN=0
+  CLOUD_AGENT_AWS_REGION=
+  CLOUD_AGENT_SSM_PREFIX=
+  printf 'aws_region = "eu-west-1"\n' > "$CLOUD_AGENT_TFVARS"
+  tf_output() { return 1; }
+  [ "$(ssm_prefix)" = "/cloud-agent" ] || exit 1
+  [ "$(aws_region)" = "eu-west-1" ] || exit 1
+) || fail "secret push fallbacks did not work without Terraform state"
+
+if (
+  # shellcheck disable=SC1090
+  source "$ROOT/scripts/lib.sh"
+  # shellcheck disable=SC1090
+  source "$ROOT/scripts/providers/aws.sh"
+  DRY_RUN=0
+  have() { return 1; }
+  require_session_manager_plugin
+) >/dev/null 2>&1; then
+  fail "missing Session Manager plugin was accepted"
+fi
+
+# A failed SSM bootstrap command must not look like success.
+if (
+  # shellcheck disable=SC1090
+  source "$ROOT/scripts/lib.sh"
+  # shellcheck disable=SC1090
+  source "$ROOT/scripts/providers/aws.sh"
+  DRY_RUN=0
+  CLOUD_AGENT_INSTANCE_ID='i-test'
+  CLOUD_AGENT_AWS_REGION=ap-southeast-1
+  CLOUD_AGENT_SSM_PREFIX=/cloud-agent
+  aws_capture() {
+    case "$*" in
+      *send-command*) printf 'cmd-1\n' ;;
+      *Status*) printf 'Failed\n' ;;
+      *StandardErrorContent*) printf 'boom\n' ;;
+      *StandardOutputContent*) printf 'out\n' ;;
+      *) printf '\n' ;;
+    esac
+  }
+  cmd_bootstrap > "$TMP/bootstrap-fail.out" 2>&1
+) >/dev/null 2>&1; then
+  fail "bootstrap failure path succeeded"
+fi
+grep -q 'boom' "$TMP/bootstrap-fail.out" || fail "bootstrap failure did not print the SSM error"
+
+# Updating repositories while the instance is stopped must not call bootstrap.
+(
+  # shellcheck disable=SC1090
+  source "$ROOT/scripts/lib.sh"
+  # shellcheck disable=SC1090
+  source "$ROOT/scripts/providers/aws.sh"
+  DRY_RUN=0
+  CLOUD_AGENT_INSTANCE_ID='i-test'
+  CLOUD_AGENT_AWS_REGION=ap-southeast-1
+  CLOUD_AGENT_SSM_PREFIX=/cloud-agent
+  run_aws() { printf 'run_aws %s\n' "$*"; }
+  aws_capture() { printf 'stopped\n'; }
+  cmd_bootstrap() { printf 'bootstrap-called\n'; }
+  out="$(cmd_repos_sync 'https://github.com/example/repo.git' 2>&1)"
+  printf '%s' "$out" | grep -q 'instance i-test is stopped' || exit 1
+  if printf '%s' "$out" | grep -q 'bootstrap-called'; then
+    exit 1
+  fi
+) || fail "repos sync called bootstrap on a stopped instance"
 
 out="$(run_cli plan)"
 printf '%s' "$out" | grep -q 'plan' || fail "plan did not print terraform plan"

@@ -1,6 +1,6 @@
 resource "aws_security_group" "this" {
   name        = "${local.name_prefix}-box"
-  description = "No inbound access. Outbound HTTPS, DNS, and NTP only."
+  description = "No inbound access. Outbound HTTP, HTTPS, DNS, and NTP only."
   vpc_id      = aws_vpc.this.id
 
   # Remove the provider's default allow-all egress rule. Egress rules are

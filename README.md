@@ -103,19 +103,24 @@ only, has no inbound ports, starts manually, and stops at 07:00
 `Asia/Ho_Chi_Minh`. It reuses the same OpenCode and firstmate setup as the local
 machine.
 
-The stack needs AWS CLI v2, Terraform 1.10 or newer, and a personal AWS account.
-The first apply is an operator action. The full runbook is in
-[Cloud coding agent](docs/cloud-agent.md).
+The stack needs AWS CLI v2, the AWS Session Manager plugin, Terraform 1.10 or
+newer, and a personal AWS account. The first apply is an operator action. The
+full runbook is in [Cloud coding agent](docs/cloud-agent.md).
 
 ```sh
 cp infra/terraform/aws/terraform.tfvars.example infra/terraform/aws/terraform.tfvars
 # Edit alert_email, git_user_name, and git_user_email first.
 ./scripts/cloud-agent init
+./scripts/cloud-agent secrets push   # before the first boot
 ./scripts/cloud-agent plan
 ./scripts/cloud-agent apply
-./scripts/cloud-agent secrets push
 ./scripts/cloud-agent up
 ```
+
+At 8 hours a night, compute costs about 98 USD per month; disk and public IPv4
+push the total above 100 USD. The 100 USD budget alerts, but it is not a hard
+cap. OpenCode v2 provider auth is not copied by `secrets push`; sign in once on
+the box with `opencode auth login` if you use a paid model.
 
 ## Quick start (work machine)
 

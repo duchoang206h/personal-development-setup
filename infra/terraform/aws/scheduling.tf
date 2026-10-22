@@ -13,4 +13,6 @@ resource "aws_scheduler_schedule" "stop" {
     role_arn = aws_iam_role.scheduler.arn
     input    = jsonencode({ InstanceIds = [aws_instance.this.id] })
   }
+
+  depends_on = [aws_iam_role_policy.scheduler]
 }

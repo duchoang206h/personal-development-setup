@@ -20,7 +20,7 @@ Commands:
   attach              Attach the main tmux session
   logs                Tail bootstrap logs
   bootstrap           Re-run bootstrap on the box
-  secrets push        Push GitHub and OpenCode credentials to SSM
+  secrets push        Push GitHub credentials and legacy OpenCode auth to SSM
   repos sync [url...] Update the repo list and rerun bootstrap
   init                Create the state bucket and run terraform init
   plan                Run terraform plan

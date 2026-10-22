@@ -36,17 +36,27 @@ port. SSM Session Manager is the only administrative path.
 Change a default in `infra/terraform/aws/terraform.tfvars`. Do not commit that
 file. If you change `aws_region`, keep the file in the standard location.
 `cloud-agent init` reads the region from that file when
-`CLOUD_AGENT_AWS_REGION` is unset.
+`CLOUD_AGENT_AWS_REGION` is unset, then falls back to `AWS_REGION`.
+
+Terraform does not replace a running instance when user data changes. Changes
+to `max_runtime_hours`, `dev_user`, `timezone`, or `opencode_version` do not
+update an existing box by themselves. To change `opencode_version`, edit
+`/etc/cloud-agent/env` inside the box and run `cloud-agent bootstrap`. Changing
+the Terraform variable alone does not rewrite that file on an existing
+instance. For the other settings, replace the instance.
 
 ## Cost
 
-The instance costs about 0.33 USD per hour in `ap-southeast-1`. At 8 hours a
-night and 30 nights, the instance costs about 80 USD per month. The 100 GiB gp3
-disk costs about 8 USD per month. Other AWS charges can apply.
+The `m7g.2xlarge` instance costs about 0.41 USD per hour in `ap-southeast-1`.
+At 8 hours a night and 30 nights, compute costs about 98 USD per month. The
+100 GiB gp3 disk costs about 8 USD per month. A public IPv4 address adds about
+1 USD for 240 running hours. The total is about 107 USD per month before other
+charges.
 
-The budget is a guard, not a hard cap. AWS sends alerts at 50, 80, and 100
-percent when you set `alert_email`. The budget covers all resources in the
-account, not only this box.
+The 100 USD budget is a guard, not a hard cap. AWS sends alerts at 50, 80, and
+100 percent when you set `alert_email`. The budget covers all resources in the
+account, not only this box. If 100 USD is a hard target, use a smaller instance
+type, lower `max_runtime_hours`, or accept fewer running hours.
 
 ## Security limits
 
@@ -67,6 +77,8 @@ CloudTrail is an account-level prerequisite. This stack does not create it.
 You need these tools on the operator machine:
 
 - AWS CLI v2 with credentials for your personal AWS account.
+- The AWS Session Manager plugin on `PATH`. The AWS CLI v2 does not include it.
+  Install it from the AWS documentation for your operating system.
 - Terraform 1.10 or newer.
 - Python 3 for the CLI JSON helper.
 - GitHub CLI with a personal login. Run `gh auth login` and `gh auth status`.
@@ -98,27 +110,34 @@ Run these commands from the repository root.
    The command creates a versioned and encrypted S3 bucket for state. It writes
    `infra/terraform/aws/backend.hcl`. That file stays local.
 
-4. Review the plan.
-
-   ```sh
-   ./scripts/cloud-agent plan
-   ```
-
-5. Apply the stack. Terraform asks for approval before it creates resources.
-
-   ```sh
-   ./scripts/cloud-agent apply
-   ```
-
-6. Push the personal GitHub token and the OpenCode auth file to SSM.
+4. Push the personal GitHub token before the first boot.
 
    ```sh
    ./scripts/cloud-agent secrets push
    ```
 
-   The command reads `gh auth token` and
-   `~/.local/share/opencode/auth.json`. It stores both values as SecureString
-   parameters. It does not print the values.
+   The command reads `gh auth token` and, when present,
+   `~/.local/share/opencode/auth.json`. It stores them as SecureString
+   parameters and does not print the values. OpenCode v2 stores provider auth
+   in `~/.local/share/opencode/opencode.db`; this command does not copy that
+   file. Sign in once on the box with `opencode auth login` if you use a paid
+   model. The EBS root volume keeps that login.
+
+   If you skip this step, bootstrap logs a warning and private clones fail.
+   The readiness marker still means "bootstrap finished"; it does not mean
+   every model provider is signed in.
+
+5. Review the plan.
+
+   ```sh
+   ./scripts/cloud-agent plan
+   ```
+
+6. Apply the stack. Terraform asks for approval before it creates resources.
+
+   ```sh
+   ./scripts/cloud-agent apply
+   ```
 
 7. Start the box.
 
@@ -179,15 +198,23 @@ Stop the box when you finish.
 `logs` follows the CloudWatch bootstrap log. `bootstrap` reruns the bootstrap
 service. The bootstrap steps are safe to run again.
 
+Stop the box before `cloud-agent apply` when you change bootstrap files. The
+bundle and its checksum are separate objects, so a running box can read the new
+bundle before the new checksum is visible.
+
 ## Change secrets
 
-Run `cloud-agent secrets push` after a GitHub token rotation or an OpenCode
-login change. Then run `cloud-agent bootstrap` so the box reads the new values.
+Run `cloud-agent secrets push` after a GitHub token rotation. Then run
+`cloud-agent bootstrap` so the box reads the new token. If you also changed
+OpenCode provider auth, run `opencode auth login` inside the box.
 
 ```sh
 ./scripts/cloud-agent secrets push
 ./scripts/cloud-agent bootstrap
 ```
+
+OpenCode v2 does not use `auth.json` for provider credentials. The `secrets
+push` command only copies that file when it already exists.
 
 ## Change repositories
 
@@ -203,9 +230,18 @@ each URL into
 `~/.local/share/firstmate/personal/projects/<name>`. A failed clone does not
 stop the other clones.
 
-With no URL, `repos sync` keeps the current list and reruns bootstrap.
+Use HTTPS URLs. The security group does not allow SSH, so `git@...` and
+`ssh://...` URLs are rejected.
+
+With no URL, `repos sync` keeps the current list and reruns bootstrap. If the
+instance is stopped, the command updates the parameter when URLs are given and
+tells you to start the box and run bootstrap. It does not start the instance.
 
 ## Troubleshooting
+
+If `up` stops before starting the instance and reports
+`session-manager-plugin is required`, install the AWS Session Manager plugin.
+The AWS CLI does not include it.
 
 If `status` shows `ssm: Unknown`, wait two to three minutes. The SSM agent starts
 after cloud-init. If the status stays unknown, make sure that the instance
@@ -218,22 +254,23 @@ sudo journalctl -u cloud-agent-bootstrap
 sudo tail -f /var/log/cloud-agent/bootstrap.log
 ```
 
-If bootstrap reports a checksum mismatch, upload the current bundle and update
-the checksum. Run `terraform apply`, then run `cloud-agent bootstrap`.
+If bootstrap reports a checksum mismatch, stop the box, upload the current bundle,
+and update the checksum. Run `./scripts/cloud-agent apply`, then start the box
+and run `./scripts/cloud-agent bootstrap`.
 
 If `secrets push` fails, run `gh auth login` and try again. The command needs a
 valid personal GitHub login.
 
 If the budget does not send email, set `alert_email` in
-`infra/terraform/aws/terraform.tfvars` and run `terraform apply`.
+`infra/terraform/aws/terraform.tfvars` and run `./scripts/cloud-agent apply`.
 
 If Terraform cannot find an Ubuntu 24.04 arm64 AMI, use a region that provides
 that image. The default region is `ap-southeast-1`.
 
 If `m7g.2xlarge` is not available, change `instance_type` in
-`infra/terraform/aws/terraform.tfvars` and run `terraform apply`.
+`infra/terraform/aws/terraform.tfvars` and run `./scripts/cloud-agent apply`.
 
-If `terraform apply` fails because the state bucket is missing, run
+If `./scripts/cloud-agent apply` fails because the state bucket is missing, run
 `./scripts/cloud-agent init` again.
 
 ## Destroy
@@ -253,18 +290,21 @@ aws ssm delete-parameter --name /cloud-agent/github-token
 aws ssm delete-parameter --name /cloud-agent/opencode-auth
 ```
 
-To remove the state bucket, empty it and delete it. Use the bucket name from
-`infra/terraform/aws/backend.hcl`.
-
-```sh
-aws s3 rb "s3://$(awk -F'\"' '/^bucket/ {print $2}' infra/terraform/aws/backend.hcl)" --force
-```
+To remove the state bucket, delete every object version and delete marker first.
+Use the bucket name from `infra/terraform/aws/backend.hcl`. The bucket is
+versioned, so `aws s3 rb --force` leaves the versions behind and fails with
+`BucketNotEmpty`. Use the S3 console or a version-aware cleanup, then delete the
+empty bucket.
 
 ## Limits
 
 This version supports AWS only. GCP, Azure, and DigitalOcean are not implemented.
 The box does not start the agent after a reboot. The operator starts
 `fm-personal` again inside tmux.
+
+OpenCode v2 provider auth is not copied by `cloud-agent secrets push`. Sign in
+once on the box with `opencode auth login`; the encrypted root volume keeps that
+login across stops.
 
 The box does not provide inbound OpenCode Web access. The only administrative
 path is SSM.

@@ -126,40 +126,65 @@ ${indent(6, max_runtime_stop)}
 
 runcmd:
   - |
-    set -euo pipefail
-    export DEBIAN_FRONTEND=noninteractive
-    curl -fsSL https://deb.nodesource.com/setup_24.x -o /tmp/nodesource_setup.sh
-    bash /tmp/nodesource_setup.sh
-    apt-get install -y nodejs
+    (
+      set -euo pipefail
+      export DEBIAN_FRONTEND=noninteractive
+      curl -fsSL https://deb.nodesource.com/setup_24.x -o /tmp/nodesource_setup.sh
+      bash /tmp/nodesource_setup.sh
+      apt-get install -y nodejs
+    ) || echo "Node.js install failed; bootstrap will retry inside the box" >&2
 
   - |
-    set -euo pipefail
-    export DEBIAN_FRONTEND=noninteractive
-    curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
-      -o /usr/share/keyrings/githubcli-archive-keyring.gpg
-    chmod go+r /usr/share/keyrings/githubcli-archive-keyring.gpg
-    echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
-      > /etc/apt/sources.list.d/github-cli.list
-    apt-get update
-    apt-get install -y gh
+    (
+      set -euo pipefail
+      export DEBIAN_FRONTEND=noninteractive
+      curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+        -o /usr/share/keyrings/githubcli-archive-keyring.gpg
+      chmod go+r /usr/share/keyrings/githubcli-archive-keyring.gpg
+      echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
+        > /etc/apt/sources.list.d/github-cli.list
+      apt-get update
+      apt-get install -y gh
+    ) || echo "GitHub CLI install failed; bootstrap will retry inside the box" >&2
 
   - |
-    set -euo pipefail
-    systemctl enable --now snapd.socket
-    snap wait system seed.loaded
-    snap install aws-cli --classic
-    snap install amazon-ssm-agent --classic
-    systemctl enable --now snap.amazon-ssm-agent.amazon-ssm-agent.service
-    ln -sf /snap/bin/aws /usr/local/bin/aws
+    (
+      set -euo pipefail
+      systemctl enable --now snapd.socket
+      snap wait system seed.loaded
+
+      if ! snap list aws-cli >/dev/null 2>&1; then
+        snap install aws-cli --classic
+      fi
+
+      if ! snap list amazon-ssm-agent >/dev/null 2>&1; then
+        snap install amazon-ssm-agent --classic
+      fi
+
+      systemctl enable --now snap.amazon-ssm-agent.amazon-ssm-agent.service \
+        || snap start amazon-ssm-agent \
+        || true
+      ln -sf /snap/bin/aws /usr/local/bin/aws
+    ) || echo "snap package setup failed; check cloud-init logs" >&2
 
   - |
-    set -euo pipefail
-    . /etc/cloud-agent/env
-    usermod -aG docker "$DEV_USER"
-    aws s3 cp "s3://$BUNDLE_BUCKET/$ENTRYPOINT_KEY" /usr/local/bin/cloud-agent-bootstrap --region "$AWS_REGION"
-    chmod 0755 /usr/local/bin/cloud-agent-bootstrap
-    systemctl daemon-reload
-    systemctl enable --now cloud-agent-max-runtime.timer
-    systemctl start --no-block cloud-agent-bootstrap.service
+    (
+      set -euo pipefail
+      . /etc/cloud-agent/env
+      usermod -aG docker "$DEV_USER"
+
+      for attempt in 1 2 3; do
+        if aws s3 cp "s3://$BUNDLE_BUCKET/$ENTRYPOINT_KEY" /usr/local/bin/cloud-agent-bootstrap --region "$AWS_REGION"; then
+          break
+        fi
+        sleep 10
+      done
+
+      test -s /usr/local/bin/cloud-agent-bootstrap
+      chmod 0755 /usr/local/bin/cloud-agent-bootstrap
+      systemctl daemon-reload
+      systemctl enable --now cloud-agent-max-runtime.timer
+      systemctl start --no-block cloud-agent-bootstrap.service
+    ) || echo "cloud-agent final setup failed; check /var/log/cloud-init-output.log" >&2
 
 final_message: "cloud-agent base setup complete; bootstrap continues in systemd"

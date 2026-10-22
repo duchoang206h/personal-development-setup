@@ -44,19 +44,15 @@ resource "aws_s3_bucket_lifecycle_configuration" "this" {
   bucket = aws_s3_bucket.this.id
 
   rule {
-    id     = "expire-bootstrap"
+    id     = "keep-bootstrap"
     status = "Enabled"
 
     filter {
       prefix = "bootstrap/"
     }
 
-    expiration {
-      days = 30
-    }
-
     noncurrent_version_expiration {
-      noncurrent_days = 7
+      noncurrent_days = 30
     }
   }
 
@@ -96,10 +92,57 @@ data "archive_file" "bootstrap" {
     "infra/terraform/aws/terraform.tfvars",
     "infra/terraform/aws/*.tfstate",
     "infra/terraform/aws/*.tfstate.*",
+    "infra/terraform/aws/*.tfplan",
     "node_modules",
     "node_modules/**",
     "dist",
     "dist/**",
+    ".env",
+    ".env.*",
+    "**/.env",
+    "**/.env.*",
+    "*.pem",
+    "**/*.pem",
+    "*.key",
+    "**/*.key",
+    ".credentials*",
+    "**/.credentials*",
+    "credentials.json",
+    "**/credentials.json",
+    "auth.json",
+    "**/auth.json",
+    "*.db",
+    "**/*.db",
+    "*.sqlite",
+    "**/*.sqlite",
+    "*.sqlite3",
+    "**/*.sqlite3",
+    "history.jsonl",
+    "**/history.jsonl",
+    "sessions",
+    "sessions/**",
+    "**/sessions",
+    "**/sessions/**",
+    "projects",
+    "projects/**",
+    "**/projects",
+    "**/projects/**",
+    "plugins",
+    "plugins/**",
+    "**/plugins",
+    "**/plugins/**",
+    "cache",
+    "cache/**",
+    "**/cache",
+    "**/cache/**",
+    "backups",
+    "backups/**",
+    "**/backups",
+    "**/backups/**",
+    "settings.local.json",
+    "**/settings.local.json",
+    "*.local.json",
+    "**/*.local.json",
   ]
 }
 
@@ -129,6 +172,8 @@ resource "aws_ssm_parameter" "bootstrap_sha256" {
   value = filesha256(data.archive_file.bootstrap.output_path)
 
   tags = local.common_tags
+
+  depends_on = [aws_s3_object.bundle]
 }
 
 resource "aws_ssm_parameter" "repos" {
@@ -137,6 +182,10 @@ resource "aws_ssm_parameter" "repos" {
   value = jsonencode(var.repos)
 
   tags = local.common_tags
+
+  lifecycle {
+    ignore_changes = [value]
+  }
 }
 
 resource "aws_ssm_parameter" "git_identity" {

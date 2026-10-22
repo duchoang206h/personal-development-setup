@@ -69,12 +69,21 @@ data "aws_iam_policy_document" "instance" {
   }
 
   statement {
-    sid     = "ReadWriteArtifacts"
-    actions = ["s3:GetObject", "s3:PutObject", "s3:ListBucket"]
-    resources = [
-      aws_s3_bucket.this.arn,
-      "${aws_s3_bucket.this.arn}/${local.artifact_prefix}*",
-    ]
+    sid       = "ReadWriteArtifacts"
+    actions   = ["s3:GetObject", "s3:PutObject"]
+    resources = ["${aws_s3_bucket.this.arn}/${local.artifact_prefix}*"]
+  }
+
+  statement {
+    sid       = "ListArtifacts"
+    actions   = ["s3:ListBucket"]
+    resources = [aws_s3_bucket.this.arn]
+
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values   = ["${local.artifact_prefix}*"]
+    }
   }
 
   statement {
@@ -96,7 +105,15 @@ data "aws_iam_policy_document" "instance" {
     actions   = ["kms:Decrypt"]
     resources = [data.aws_kms_key.ssm.arn]
   }
+}
 
+resource "aws_iam_role_policy" "instance" {
+  name   = "${local.name_prefix}-instance"
+  role   = aws_iam_role.instance.id
+  policy = data.aws_iam_policy_document.instance.json
+}
+
+data "aws_iam_policy_document" "instance_stop" {
   statement {
     sid       = "StopOnlyThisInstance"
     actions   = ["ec2:StopInstances"]
@@ -104,10 +121,10 @@ data "aws_iam_policy_document" "instance" {
   }
 }
 
-resource "aws_iam_role_policy" "instance" {
-  name   = "${local.name_prefix}-instance"
+resource "aws_iam_role_policy" "instance_stop" {
+  name   = "${local.name_prefix}-instance-stop"
   role   = aws_iam_role.instance.id
-  policy = data.aws_iam_policy_document.instance.json
+  policy = data.aws_iam_policy_document.instance_stop.json
 }
 
 data "aws_iam_policy_document" "scheduler_assume_role" {
@@ -117,6 +134,20 @@ data "aws_iam_policy_document" "scheduler_assume_role" {
     principals {
       type        = "Service"
       identifiers = ["scheduler.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [local.account_id]
+    }
+
+    # EventBridge Scheduler requires the schedule group ARN here, not a
+    # specific schedule ARN.
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceArn"
+      values   = ["arn:${local.partition}:scheduler:${var.aws_region}:${local.account_id}:schedule-group/default"]
     }
   }
 }

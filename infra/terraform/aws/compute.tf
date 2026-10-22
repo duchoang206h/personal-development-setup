@@ -63,5 +63,8 @@ resource "aws_instance" "this" {
     aws_ssm_parameter.bootstrap_sha256,
     aws_ssm_parameter.repos,
     aws_ssm_parameter.git_identity,
+    aws_iam_role_policy.instance,
+    aws_iam_role_policy_attachment.ssm_core,
+    aws_cloudwatch_log_group.bootstrap,
   ]
 }

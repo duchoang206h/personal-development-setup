@@ -41,6 +41,10 @@ instance_id() {
     printf '%s\n' "$CLOUD_AGENT_INSTANCE_ID"
     return 0
   fi
+  if dry_run; then
+    printf 'i-dry-run\n'
+    return 0
+  fi
   tf_output instance_id
 }
 
@@ -53,7 +57,20 @@ aws_region() {
     printf 'ap-southeast-1\n'
     return 0
   fi
-  tf_output aws_region
+
+  local region
+  if region="$(tf_output aws_region 2>/dev/null)"; then
+    printf '%s\n' "$region"
+    return 0
+  fi
+  if [ -r "$TFVARS" ]; then
+    region="$(sed -n 's/^[[:space:]]*aws_region[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$TFVARS" | head -n 1)"
+    if [ -n "$region" ]; then
+      printf '%s\n' "$region"
+      return 0
+    fi
+  fi
+  printf 'ap-southeast-1\n'
 }
 
 log_group_name() {
@@ -80,6 +97,24 @@ dev_user() {
   tf_output dev_user
 }
 
+require_session_manager_plugin() {
+  if dry_run; then
+    return 0
+  fi
+  have session-manager-plugin || die "session-manager-plugin is required; install the AWS Session Manager plugin"
+}
+
+warn_if_github_token_missing() {
+  if dry_run; then
+    return 0
+  fi
+  local name
+  name="$(parameter_name github-token)"
+  if ! aws_capture ssm get-parameter --name "$name" >/dev/null 2>&1; then
+    warn "$name is missing; run cloud-agent secrets push before the first boot"
+  fi
+}
+
 ssm_prefix() {
   if [ -n "${CLOUD_AGENT_SSM_PREFIX:-}" ]; then
     printf '%s\n' "$CLOUD_AGENT_SSM_PREFIX"
@@ -89,7 +124,17 @@ ssm_prefix() {
     printf '/cloud-agent\n'
     return 0
   fi
-  tf_output ssm_parameter_prefix
+
+  local prefix project
+  if prefix="$(tf_output ssm_parameter_prefix 2>/dev/null)"; then
+    printf '%s\n' "$prefix"
+    return 0
+  fi
+  project=""
+  if [ -r "$TFVARS" ]; then
+    project="$(sed -n 's/^[[:space:]]*project_name[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$TFVARS" | head -n 1)"
+  fi
+  printf '/%s\n' "${project:-cloud-agent}"
 }
 
 parameter_name() {
@@ -149,18 +194,23 @@ ssm_attach() {
 }
 
 put_secret() {
-  local name="$1" value="$2" tmp
-  tmp="$(mktemp)"
-  chmod 600 "$tmp"
-  printf '%s' "$value" | python3 -c \
-    'import json,sys; print(json.dumps({"Name": sys.argv[1], "Type": "SecureString", "Value": sys.stdin.read(), "Overwrite": True}))' \
-    "$name" > "$tmp"
-  run_aws ssm put-parameter --cli-input-json "file://$tmp"
-  rm -f "$tmp"
+  local name="$1" value="$2"
+  (
+    local tmp
+    tmp="$(mktemp)"
+    trap 'rm -f "$tmp"' EXIT
+    chmod 600 "$tmp"
+    printf '%s' "$value" | python3 -c \
+      'import json,sys; print(json.dumps({"Name": sys.argv[1], "Type": "SecureString", "Value": sys.stdin.read(), "Overwrite": True}))' \
+      "$name" > "$tmp"
+    run_aws ssm put-parameter --cli-input-json "file://$tmp"
+  )
 }
 
 cmd_up() {
   local id
+  require_session_manager_plugin
+  warn_if_github_token_missing
   id="$(instance_id)"
   log "Starting instance $id"
   run_aws ec2 start-instances --instance-ids "$id"
@@ -202,6 +252,7 @@ cmd_status() {
 
 cmd_shell() {
   local id user
+  require_session_manager_plugin
   id="$(instance_id)"
   user="$(dev_user)"
   run_aws ssm start-session \
@@ -211,6 +262,7 @@ cmd_shell() {
 }
 
 cmd_attach() {
+  require_session_manager_plugin
   ssm_attach "$(instance_id)"
 }
 
@@ -219,7 +271,7 @@ cmd_logs() {
 }
 
 cmd_bootstrap() {
-  local id cmd_id
+  local id cmd_id status stderr
   id="$(instance_id)"
 
   if dry_run; then
@@ -238,7 +290,28 @@ cmd_bootstrap() {
     --query 'Command.CommandId' \
     --output text)"
 
-  aws_capture ssm wait command-executed --command-id "$cmd_id" --instance-id "$id" || true
+  if ! aws_capture ssm wait command-executed --command-id "$cmd_id" --instance-id "$id"; then
+    warn "bootstrap command did not finish cleanly"
+  fi
+
+  status="$(aws_capture ssm get-command-invocation \
+    --command-id "$cmd_id" \
+    --instance-id "$id" \
+    --query 'Status' \
+    --output text 2>/dev/null || true)"
+
+  if [ "$status" != "Success" ]; then
+    stderr="$(aws_capture ssm get-command-invocation \
+      --command-id "$cmd_id" \
+      --instance-id "$id" \
+      --query 'StandardErrorContent' \
+      --output text 2>/dev/null || true)"
+    if [ -n "$stderr" ]; then
+      printf '%s\n' "$stderr" >&2
+    fi
+    die "bootstrap failed with status ${status:-Unknown}"
+  fi
+
   aws_capture ssm get-command-invocation \
     --command-id "$cmd_id" \
     --instance-id "$id" \
@@ -278,7 +351,10 @@ cmd_secrets_push() {
   if [ -f "$auth" ]; then
     put_secret "$opencode_param" "$(base64 -w0 < "$auth")"
   else
-    warn "missing $auth; skipped OpenCode auth"
+    warn "missing $auth; skipped legacy OpenCode auth"
+    if [ -f "${XDG_DATA_HOME:-$HOME/.local/share}/opencode/opencode.db" ]; then
+      warn "OpenCode v2 stores provider auth in opencode.db; run 'opencode auth login' on the box"
+    fi
   fi
 }
 
@@ -295,7 +371,15 @@ cmd_repos() {
 }
 
 cmd_repos_sync() {
-  local json
+  local json url id state
+  for url in "$@"; do
+    case "$url" in
+      git@*|ssh://*)
+        die "SSH repository URLs are not supported; use HTTPS: $url"
+        ;;
+    esac
+  done
+
   if [ "$#" -gt 0 ]; then
     json="$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "$@")"
     run_aws ssm put-parameter \
@@ -308,6 +392,19 @@ cmd_repos_sync() {
       printf 'would keep the current %s value\n' "$(parameter_name repos)"
     fi
   fi
+
+  if ! dry_run; then
+    id="$(instance_id)"
+    state="$(aws_capture ec2 describe-instances \
+      --instance-ids "$id" \
+      --query 'Reservations[0].Instances[0].State.Name' \
+      --output text 2>/dev/null || true)"
+    if [ "$state" != "running" ]; then
+      warn "instance $id is ${state:-unknown}; start it with cloud-agent up, then run cloud-agent bootstrap"
+      return 0
+    fi
+  fi
+
   cmd_bootstrap
 }
 

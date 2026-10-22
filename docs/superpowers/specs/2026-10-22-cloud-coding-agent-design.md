@@ -123,11 +123,12 @@ before implementation.
   `repo` scope, which is acceptable for a single-user personal box but not for a
   shared one. A fine-grained PAT or GitHub App installation token is the later
   hardening step.
-- OpenCode authentication is copied from the operator's
-  `~/.local/share/opencode/auth.json` into SSM as a base64 SecureString, if the
-  file exists. The box restores it with mode 0600. If it does not exist, the
-  operator runs `opencode auth login` once inside tmux. The free model may work
-  without auth; the design does not assume that.
+- OpenCode v2 stores provider auth in
+  `~/.local/share/opencode/opencode.db`. The operator CLI copies a legacy
+  `~/.local/share/opencode/auth.json` into SSM as a base64 SecureString only
+  when that file exists. The box restores it with mode 0600. If it does not
+  exist, the operator runs `opencode auth login` once inside tmux. The free
+  model may work without auth; the design does not assume that.
 - Secrets are fetched at bootstrap time, never embedded in user data or
   Terraform state. A re-run of `cloud-agent bootstrap` refreshes them.
 
@@ -146,8 +147,10 @@ before implementation.
   `/var/log/cloud-agent/bootstrap.log` and streams it to CloudWatch.
 - The bootstrap is idempotent. Re-running it repairs links and tools without
   recreating the instance.
-- Model and GitHub credentials are installed before firstmate starts. The box is
-  considered ready only when `/var/lib/cloud-agent/ready` exists.
+- GitHub credentials are installed before firstmate starts. OpenCode v2
+  provider auth is a one-time manual login on the box. The box is considered
+  ready when bootstrap finishes and `/var/lib/cloud-agent/ready` exists; the
+  marker does not prove that every model provider is signed in.
 - Firstmate's OpenCode away mode uses its away daemon, not the supervision host.
   The supervision host needs a Claude engine, which would cross into the work
   profile. The daemon injects escalations into the tmux pane that runs
@@ -175,8 +178,10 @@ before implementation.
   each boot. The instance role gets `ec2:StopInstances` scoped to its own
   instance ID. This bounds a session that starts after 07:00 and would otherwise
   run until the next morning.
-- A monthly AWS Budget with alerts at 50, 80, and 100 percent of a default $100
-  cap. The cap is a variable.
+- A monthly AWS Budget with alerts at 50, 80, and 100 percent of a default
+  $100 cap. The cap is a variable. At 8 hours a night, compute alone is about
+  98 USD per month; disk and public IPv4 push the total above 100 USD. The
+  budget is a guard, not a hard cap.
 - No automatic start schedule in v1. An optional start schedule can be added
   later for a fixed nightly window.
 
@@ -302,7 +307,8 @@ Written by Terraform, consumed by cloud-init:
 SSM parameter names, never values in Terraform state:
 
 - `/cloud-agent/github-token` (SecureString)
-- `/cloud-agent/opencode-auth` (SecureString, base64 JSON)
+- `/cloud-agent/opencode-auth` (SecureString, base64 legacy `auth.json`; OpenCode
+  v2 provider auth in `opencode.db` is not copied)
 
 ### Task state
 

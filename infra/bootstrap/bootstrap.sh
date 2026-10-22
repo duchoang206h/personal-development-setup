@@ -44,6 +44,10 @@ repo_name() {
   printf '%s\n' "${url%.git}"
 }
 
+normalize_version() {
+  grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || true
+}
+
 restore_git_identity() {
   local identity name email
   identity="$(param_value "$GIT_IDENTITY_PARAM")"
@@ -85,13 +89,16 @@ restore_opencode_auth() {
   printf '%s' "$encoded" | base64 -d > "$target"
   chown "$DEV_USER:$DEV_USER" "$target"
   chmod 600 "$target"
+  warn "restored legacy OpenCode auth.json; OpenCode v2 may require 'opencode auth login'"
 }
 
 install_opencode() {
-  local bin="/home/${DEV_USER}/.opencode/bin/opencode"
+  local bin="/home/${DEV_USER}/.opencode/bin/opencode" current
   if [ -x "$bin" ]; then
-    run_as_dev "$bin --version"
-    return 0
+    current="$(run_as_dev "$bin --version" 2>/dev/null | normalize_version || true)"
+    if [ "$current" = "$OPENCODE_VERSION" ]; then
+      return 0
+    fi
   fi
 
   run_as_dev "curl -fsSL https://opencode.ai/v2/install | bash -s -- --version '$OPENCODE_VERSION'"
@@ -151,8 +158,19 @@ clone_repos() {
   fi
   fm_projects="/home/${DEV_USER}/.local/share/firstmate/personal/projects"
 
+  if ! printf '%s' "$repos_json" | jq -e 'type == "array"' >/dev/null 2>&1; then
+    warn "repos parameter is not a JSON array; skipping clones"
+    return 0
+  fi
+
   while IFS= read -r url; do
     [ -n "$url" ] || continue
+    case "$url" in
+      git@*|ssh://*)
+        warn "skipping SSH repository URL; use HTTPS: $url"
+        continue
+        ;;
+    esac
     name="$(repo_name "$url")"
     dest="$fm_projects/$name"
 
@@ -174,28 +192,31 @@ write_ready_marker() {
 push_log() {
   [ -n "${LOG_GROUP_NAME:-}" ] || return 0
 
-  local stream payload ts
-  stream="$(hostname)-$(date -u +%Y%m%dT%H%M%SZ)"
-  aws logs create-log-stream \
-    --log-group-name "$LOG_GROUP_NAME" \
-    --log-stream-name "$stream" \
-    --region "$AWS_REGION" 2>/dev/null || true
+  (
+    local stream payload ts
+    stream="$(hostname)-$(date -u +%Y%m%dT%H%M%SZ)"
+    payload="$(mktemp)"
+    trap 'rm -f "$payload"' EXIT
 
-  payload="$(mktemp)"
-  ts="$(date +%s)000"
-  jq -n \
-    --arg msg "$(tail -c 200000 "$LOG_FILE")" \
-    --argjson ts "$ts" \
-    '{logEvents:[{timestamp:$ts,message:$msg}]}' > "$payload"
+    aws logs create-log-stream \
+      --log-group-name "$LOG_GROUP_NAME" \
+      --log-stream-name "$stream" \
+      --region "$AWS_REGION" 2>/dev/null || true
 
-  if ! aws logs put-log-events \
-    --log-group-name "$LOG_GROUP_NAME" \
-    --log-stream-name "$stream" \
-    --cli-input-json "file://$payload" \
-    --region "$AWS_REGION"; then
-    warn "could not push bootstrap log to CloudWatch"
-  fi
-  rm -f "$payload"
+    ts="$(date +%s)000"
+    jq -n \
+      --arg msg "$(tail -c 200000 "$LOG_FILE")" \
+      --argjson ts "$ts" \
+      '{logEvents:[{timestamp:$ts,message:$msg}]}' > "$payload"
+
+    if ! aws logs put-log-events \
+      --log-group-name "$LOG_GROUP_NAME" \
+      --log-stream-name "$stream" \
+      --cli-input-json "file://$payload" \
+      --region "$AWS_REGION"; then
+      warn "could not push bootstrap log to CloudWatch"
+    fi
+  )
 }
 
 main() {
@@ -203,6 +224,7 @@ main() {
   mkdir -p "$(dirname "$LOG_FILE")"
   exec > >(tee -a "$LOG_FILE") 2>&1
   load_env
+  trap 'push_log || true' EXIT
 
   log "Starting bootstrap for $DEV_USER"
   restore_git_identity
@@ -216,7 +238,6 @@ main() {
   clone_repos
   write_ready_marker
   log "Bootstrap complete"
-  push_log
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
