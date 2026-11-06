@@ -10,6 +10,7 @@ The folder and repository are named `development-setup` (hyphenated) because spa
 | --- | --- | --- | --- | --- |
 | Work | Claude Code | `~/.claude-work` via `CLAUDE_CONFIG_DIR` | `claude-work` | `fm-work` |
 | Personal | OpenCode V2 | `~/.config/opencode` | `opencode` / `opencode-personal` | `fm-personal` |
+| Personal | DeepSeek Harness (superagent) | `~/.dsh/profiles/superagent` | `dsh-superagent` | — |
 
 The separation is deliberate:
 
@@ -17,15 +18,17 @@ The separation is deliberate:
 - Personal OpenCode stays the default `opencode` command.
 - Work Claude Code uses its own config directory, so `/login` in one profile cannot affect the other.
 - Firstmate gets a separate operational home per context, so projects, backlogs, and crew state do not cross the boundary.
+- The DSH superagent profile keeps its own state directory and acts through the agent's own GitHub account, never yours.
 
 ## Repo layout
 
 ```text
 development-setup/
-├── install.sh                  # dispatch: personal | work | skills | firstmate | tools | all | doctor
+├── install.sh                  # dispatch: personal | work | skills | firstmate | dsh | tools | all | doctor
 ├── bootstrap.sh                # personal setup in one command
 ├── profiles/
 │   ├── opencode-personal/      # global OpenCode config, agents, commands
+│   ├── dsh-superagent/         # DSH profile machine-config template
 │   └── claude-work/            # work Claude settings, agents, commands
 ├── shared/
 │   └── skills/stow/            # vendored firstmate stow skill (MIT)
@@ -34,17 +37,19 @@ development-setup/
 │   ├── install-work.sh
 │   ├── install-skills.sh
 │   ├── install-firstmate.sh
+│   ├── install-dsh.sh
 │   ├── install-nono.sh
 │   ├── install-serena.sh
 │   ├── doctor.sh
 │   ├── lib.sh
-│   └── shell/                  # claude-work, opencode-personal, fm-personal, fm-work
+│   └── shell/                  # claude-work, opencode-personal, fm-personal, fm-work, dsh-superagent
 └── docs/
     ├── architecture.md
     ├── agent-tools.md
     ├── personal-opencode.md
     ├── work-claude.md
     ├── firstmate.md
+    ├── dsh-superagent.md
     └── skills.md
 ```
 
@@ -86,6 +91,21 @@ configuration already contains the Context7 entry. The command does not need a
 Context7 key. See [Agent tools](docs/agent-tools.md) for context cost, removal,
 and limits.
 
+## Optional: DeepSeek Harness superagent
+
+The personal context can also run a DeepSeek Harness bundle that acts as a
+proactive agent for one GitHub repository.
+
+```sh
+./install.sh dsh
+dsh-superagent start
+```
+
+The installer clones the bundle to `~/projects/dsh-superagent-prototype`, builds
+it, creates the `superagent` DSH profile, and installs the launcher. First-time
+setup needs a GitHub account for the agent, a `gh-agent` wrapper, and panel
+settings. See [DSH superagent](docs/dsh-superagent.md).
+
 ## Quick start (work machine)
 
 Install Claude Code first, then:
@@ -113,6 +133,8 @@ does not allow third-party plugins, remove those lines from
 opencode                   # personal coding
 opencode-personal          # same thing, explicit name
 fm-personal                # personal firstmate (OpenCode primary)
+dsh-superagent start       # personal DSH superagent (panel on 127.0.0.1:3082)
+dsh-superagent status
 
 claude-work                # work Claude Code, isolated config
 fm-work                    # work firstmate (Claude Code primary)
@@ -142,6 +164,10 @@ Useful skills and commands:
 - Context7 is a remote service. Prompts and library queries leave the machine
   when the agent uses it.
 - nono is a sandbox. It lowers risk but does not prove that a command is safe.
+- DSH superagent workers run with `danger-full-access` as your OS user and can
+  read your home directory. Use a dedicated OS account if you need isolation.
+- The superagent acts through its own GitHub account (`gh-agent`). Do not sign
+  that wrapper in as yourself.
 
 ## Updating
 
@@ -149,6 +175,7 @@ Useful skills and commands:
 ./install.sh personal      # re-link after changing profile files
 ./install.sh skills        # update pstack, stow, and simple-english
 ./install.sh firstmate     # create/repair the home and launchers (does not pull)
+./install.sh dsh --update  # pull and rebuild the superagent bundle
 ./install.sh tools         # reinstall pinned nono and upgrade Serena
 git -C ~/projects/firstmate pull --ff-only
 ```
@@ -163,4 +190,5 @@ update path.
 - [Personal OpenCode profile](docs/personal-opencode.md)
 - [Work Claude Code profile](docs/work-claude.md)
 - [Firstmate](docs/firstmate.md)
+- [DSH superagent](docs/dsh-superagent.md)
 - [Skills and plugins](docs/skills.md)

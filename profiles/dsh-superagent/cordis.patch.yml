@@ -1,0 +1,19 @@
+# Template for $DSH_HOME/profiles/superagent/cordis.patch.yml.
+#
+# install-dsh.sh renders this file on a new profile and fills in the state
+# directory placeholder. An existing file is never overwritten; merge changes
+# by hand and restart the service.
+#
+# stateDir must be absolute: it holds the database, the lock, the command shims
+# in worker-bin, the agent's git configuration, and the Ticket directories.
+- id: webserver
+  config:
+    host: 127.0.0.1
+    port: 3082
+- id: dsh-superagent
+  config:
+    stateDir: @DSH_STATE_DIR@
+# Feishu is optional. Uncomment to enable its Source, then set the bot's
+# lark-cli wrapper on the Feishu Source in the panel.
+# - id: dsh-superagent-feishu
+#   disabled: false

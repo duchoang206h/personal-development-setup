@@ -12,6 +12,7 @@ Commands:
   work                Link the work Claude profile into ~/.claude-work
   skills [--target]   Install pstack + stow (personal, work, or both)
   firstmate [--work]  Clone firstmate and prepare a home + launcher
+  dsh [--update]      Install the personal DeepSeek Harness superagent profile
   tools               Install optional agent tools (nono + Serena)
   all                 personal + skills + firstmate + doctor (no work profile)
   doctor              Check the installed setup
@@ -23,6 +24,8 @@ Examples:
   ./install.sh work
   ./install.sh skills --target work
   ./install.sh firstmate --work
+  ./install.sh dsh
+  ./install.sh dsh --update
   ./install.sh tools
 EOF
 }
@@ -43,6 +46,10 @@ case "${1:-}" in
   firstmate)
     shift
     exec "$ROOT/scripts/install-firstmate.sh" "$@"
+    ;;
+  dsh)
+    shift
+    exec "$ROOT/scripts/install-dsh.sh" "$@"
     ;;
   tools)
     shift

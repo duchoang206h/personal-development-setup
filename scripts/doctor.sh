@@ -76,6 +76,56 @@ else
   bad "stow skill is missing"
 fi
 
+printf '\nDSH superagent\n'
+DSH_HOME_DIR="${DSH_HOME:-$HOME/.dsh}"
+DSH_PROFILE_NAME="${DSH_SUPERAGENT_PROFILE:-superagent}"
+DSH_PROFILE_DIR="$DSH_HOME_DIR/profiles/$DSH_PROFILE_NAME"
+DSH_CHECKOUT="${DSH_SUPERAGENT_ROOT:-$HOME/projects/dsh-superagent-prototype}"
+if have dsh; then
+  ok "dsh: $(dsh --version 2>/dev/null || echo installed)"
+else
+  warn "dsh is missing (install: npm install -g @deepseek-ai/dsh@0.2.1-rc.3)"
+fi
+if have pnpm; then
+  ok "pnpm: $(pnpm --version 2>/dev/null || echo installed)"
+else
+  warn "pnpm is missing (needed to build the bundle)"
+fi
+if [ -d "$DSH_CHECKOUT/.git" ]; then
+  ok "bundle checkout: $DSH_CHECKOUT"
+  if [ -f "$DSH_CHECKOUT/lib/index.js" ]; then
+    ok "bundle is built"
+  else
+    warn "bundle is not built (run: ./install.sh dsh)"
+  fi
+else
+  warn "bundle checkout missing (run: ./install.sh dsh)"
+fi
+if [ -d "$DSH_PROFILE_DIR" ]; then
+  ok "profile: $DSH_PROFILE_DIR"
+  if grep -qF '"dsh-superagent"' "$DSH_PROFILE_DIR/package.json" 2>/dev/null; then
+    ok "bundle is linked into the profile"
+  else
+    warn "bundle is not installed (run: ./install.sh dsh)"
+  fi
+  if [ -f "$DSH_PROFILE_DIR/cordis.patch.yml" ]; then
+    if grep -Eq '^[[:space:]]+stateDir:[[:space:]]+/' "$DSH_PROFILE_DIR/cordis.patch.yml"; then
+      ok "machine config has an absolute stateDir"
+    else
+      warn "stateDir in $DSH_PROFILE_DIR/cordis.patch.yml is missing or not absolute"
+    fi
+  else
+    warn "machine config missing (run: ./install.sh dsh)"
+  fi
+else
+  warn "profile missing (run: ./install.sh dsh)"
+fi
+if [ -x "$HOME/.local/bin/dsh-superagent" ]; then
+  ok "dsh-superagent launcher"
+else
+  warn "dsh-superagent launcher missing (run: ./install.sh dsh)"
+fi
+
 printf '\nInstalled skill packs\n'
 if [ -f "$HOME/.agents/skills/poteto-mode/SKILL.md" ]; then
   ok "pstack poteto-mode"

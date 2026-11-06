@@ -3,7 +3,7 @@
 The repo has one job: make the right harness use the right configuration without
 letting work and personal context mix.
 
-## Two profiles, two config roots
+## Profiles and config roots
 
 ### Personal: OpenCode
 
@@ -25,6 +25,30 @@ Files linked from `profiles/opencode-personal/`:
 
 pstack lives outside the repo in `~/.agents/skills/`, which OpenCode discovers
 globally. Superpowers is loaded as an OpenCode plugin from `opencode.jsonc`.
+
+### Personal: DeepSeek Harness superagent
+
+- Config root: `$DSH_HOME/profiles/superagent` (default `~/.dsh/profiles/superagent`)
+- Harness: DeepSeek Harness
+- Bundle: `dsh-superagent` from `~/projects/dsh-superagent-prototype`
+- Launcher: `dsh-superagent` (start, stop, restart, status)
+- State: `~/.dsh/state/superagent`
+- Panel: `http://127.0.0.1:3082`
+
+Files managed from `profiles/dsh-superagent/`:
+
+| Repo path | Live path |
+| --- | --- |
+| `cordis.patch.yml` (template) | `~/.dsh/profiles/superagent/cordis.patch.yml` |
+
+The machine config is rendered, not linked. `stateDir` must be an absolute path,
+so the installer renders the template once and then leaves a configured file
+alone. The bundle is installed as a `link:` dependency, so edits in the checkout
+apply after a restart.
+
+This profile is part of the personal context. It has its own state directory,
+its own tmux session, and its own GitHub account. It does not use the OpenCode
+config or the work Claude config.
 
 ### Work: Claude Code
 
@@ -54,6 +78,8 @@ Editing a file in this repo updates the live profile immediately. The installers
 move pre-existing regular files into
 `~/.local/state/development-setup/backups/<timestamp>/` before replacing them.
 Symlinks that already point at the repo are left alone, so installs are idempotent.
+The DSH machine config is the one exception: it is rendered, because `stateDir`
+must be an absolute path.
 
 ## Why `CLAUDE_CONFIG_DIR`
 
@@ -100,8 +126,9 @@ worktrees through treehouse, so parallel tasks do not collide.
 
 ## What is deliberately not in this repo
 
-- Credentials, tokens, `.env` files, or Claude/OpenCode session history.
+- Credentials, tokens, `.env` files, or Claude/OpenCode/DSH session history.
 - Firstmate state, backlog, reports, or cloned projects.
+- DSH state, the `superagent` profile database, or the bundle checkout.
 - Machine-specific paths. Override them with environment variables instead:
   - `FIRSTMATE_ROOT`
   - `FIRSTMATE_PERSONAL_HOME`
@@ -109,3 +136,8 @@ worktrees through treehouse, so parallel tasks do not collide.
   - `CLAUDE_CONFIG_DIR`
   - `XDG_CONFIG_HOME`
   - `XDG_STATE_HOME`
+  - `DSH_HOME`
+  - `DSH_SUPERAGENT_ROOT`
+  - `DSH_SUPERAGENT_PROFILE`
+  - `DSH_SUPERAGENT_REPO`
+  - `DSH_SUPERAGENT_URL`
