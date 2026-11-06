@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Manage the personal DSH superagent service through the bundle's own script.
+set -euo pipefail
+
+CHECKOUT="${DSH_SUPERAGENT_ROOT:-$HOME/projects/dsh-superagent-prototype}"
+PROFILE="${DSH_SUPERAGENT_PROFILE:-superagent}"
+SCRIPT="$CHECKOUT/scripts/dsh-superagent"
+
+if [ ! -x "$SCRIPT" ]; then
+  printf 'error: %s is missing or not executable\n' "$SCRIPT" >&2
+  printf 'Run ./install.sh dsh from the development-setup repo.\n' >&2
+  exit 1
+fi
+
+exec "$SCRIPT" --profile "$PROFILE" "$@"
