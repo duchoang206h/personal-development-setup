@@ -195,6 +195,11 @@ if have nono; then
   else
     warn "nono OpenCode pack is missing (run: nono pull nolabs-ai/opencode)"
   fi
+  if nono list --installed 2>/dev/null | grep -q '^nolabs-ai/claude[[:space:]]'; then
+    ok "nono Claude Code pack"
+  else
+    warn "nono Claude Code pack is missing (run: nono pull nolabs-ai/claude)"
+  fi
 else
   warn "nono is missing (run: ./scripts/install-nono.sh)"
 fi
@@ -213,6 +218,15 @@ if grep -q '"context7"' "$CONFIG/opencode.jsonc" 2>/dev/null; then
 else
   warn "Context7 MCP is not configured in $CONFIG/opencode.jsonc"
 fi
+if have claude; then
+  for server in serena context7; do
+    if env -u CLAUDE_CONFIG_DIR claude mcp get "$server" >/dev/null 2>&1; then
+      ok "Claude Code MCP: $server"
+    else
+      warn "Claude Code MCP $server is missing (run: ./scripts/install-claude-tools.sh)"
+    fi
+  done
+fi
 
 printf '\nWork Claude Code\n'
 CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude-work}"
@@ -227,6 +241,13 @@ if [ -d "$CLAUDE_DIR" ]; then
     else
       warn "Could not list work Claude plugins; run claude-work to sign in"
     fi
+    for server in serena context7; do
+      if CLAUDE_CONFIG_DIR="$CLAUDE_DIR" claude mcp get "$server" >/dev/null 2>&1; then
+        ok "work MCP: $server"
+      else
+        warn "work MCP $server is missing (run: ./install.sh tools)"
+      fi
+    done
   else
     warn "claude is not installed; work profile is staged but unusable"
   fi

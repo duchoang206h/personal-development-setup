@@ -40,6 +40,7 @@ development-setup/
 │   ├── install-dsh.sh
 │   ├── install-nono.sh
 │   ├── install-serena.sh
+│   ├── install-claude-tools.sh
 │   ├── doctor.sh
 │   ├── lib.sh
 │   └── shell/                  # claude-work, opencode-personal, fm-personal, fm-work, dsh-superagent
@@ -86,7 +87,8 @@ current library documentation.
 ./install.sh tools
 ```
 
-`install.sh tools` installs nono and Serena, then runs the doctor. The personal
+`install.sh tools` installs nono and Serena, registers Serena and Context7 with
+Claude Code, then runs the doctor. The personal
 configuration already contains the Context7 entry. The command does not need a
 Context7 key. See [Agent tools](docs/agent-tools.md) for context cost, removal,
 and limits.
