@@ -61,5 +61,15 @@ else
   "$NONO_BIN" pull nolabs-ai/opencode
 fi
 
+if [ "${NONO_SKIP_CLAUDE_PACK:-0}" = "1" ]; then
+  log "Skipping the nono Claude Code pack"
+elif "$NONO_BIN" list --installed 2>/dev/null | grep -q '^nolabs-ai/claude[[:space:]]'; then
+  log "nono Claude Code pack is already installed"
+else
+  log "Installing the nono Claude Code pack"
+  "$NONO_BIN" pull nolabs-ai/claude
+fi
+
 path_note
 log "Try: nono run --profile nolabs-ai/opencode -- opencode --standalone"
+log "Try: nono run --profile nolabs-ai/claude -- claude"

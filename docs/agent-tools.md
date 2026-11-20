@@ -1,8 +1,8 @@
 # Agent tools
 
-This page covers the optional agent tools in the personal OpenCode profile:
-nono, Serena, and Context7. All three are optional. The profile enables them
-so the agent can use them when a task needs them.
+This page covers the optional agent tools: nono, Serena, and Context7. All
+three are optional. They are set up for both the personal OpenCode profile and
+Claude Code, so the agent can use them when a task needs them.
 
 ## Install
 
@@ -18,10 +18,31 @@ Then install the local tools:
 ./install.sh tools
 ```
 
-`install.sh tools` installs the nono binary and the nono OpenCode pack,
-installs Serena with `uv`, and runs the doctor. Context7 is a remote Model
+`install.sh tools` installs the nono binary with the nono OpenCode and Claude
+Code packs, installs Serena with `uv`, registers the Serena and Context7 MCP
+servers with Claude Code, and runs the doctor. Context7 is a remote Model
 Context Protocol (MCP) server. It needs no local install. The personal profile
 configuration already contains the Context7 entry.
+
+### Claude Code
+
+`scripts/install-claude-tools.sh` adds `serena` and `context7` as user-scope
+MCP servers with `claude mcp add --scope user`. It configures the default
+profile (`~/.claude`) and the work profile (`~/.claude-work`) when that
+directory exists. Set `CLAUDE_TOOL_TARGETS` to choose profiles:
+
+```sh
+CLAUDE_TOOL_TARGETS="work" ./scripts/install-claude-tools.sh
+```
+
+Serena runs with `--context=claude-code`, which hides Serena tools that
+duplicate Claude Code's built-in tools. Existing entries are left unchanged.
+Set `NONO_SKIP_CLAUDE_PACK=1` to skip the nono Claude Code pack. Run Claude
+Code in the sandbox with:
+
+```sh
+nono run --profile nolabs-ai/claude -- claude
+```
 
 The nono installer pins `v0.80.0`. Set `NONO_VERSION` to install a different
 release. Replace `v0.80.0` with the tag that you want:
@@ -98,6 +119,15 @@ Remove Serena:
 
 ```sh
 uv tool uninstall serena-agent
+```
+
+Remove the Claude Code entries (add `CLAUDE_CONFIG_DIR=~/.claude-work` for the
+work profile) and the nono Claude Code pack:
+
+```sh
+claude mcp remove --scope user serena
+claude mcp remove --scope user context7
+nono remove nolabs-ai/claude
 ```
 
 Remove the `serena` entry from `profiles/opencode-personal/opencode.jsonc`.

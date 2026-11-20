@@ -13,7 +13,7 @@ Commands:
   skills [--target]   Install pstack + stow (personal, work, or both)
   firstmate [--work]  Clone firstmate and prepare a home + launcher
   dsh [--update]      Install the personal DeepSeek Harness superagent profile
-  tools               Install optional agent tools (nono + Serena)
+  tools               Install agent tools (nono, Serena, Context7) for OpenCode + Claude Code
   all                 personal + skills + firstmate + doctor (no work profile)
   doctor              Check the installed setup
   help                Show this message
@@ -55,6 +55,7 @@ case "${1:-}" in
     shift
     "$ROOT/scripts/install-nono.sh"
     "$ROOT/scripts/install-serena.sh"
+    "$ROOT/scripts/install-claude-tools.sh"
     "$ROOT/scripts/doctor.sh"
     ;;
   all)
