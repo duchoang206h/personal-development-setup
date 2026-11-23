@@ -235,6 +235,7 @@ if [ -d "$CLAUDE_DIR" ]; then
   check_link "$REPO_ROOT/profiles/claude-work/settings.json" "$CLAUDE_DIR/settings.json" "settings"
   check_link "$REPO_ROOT/profiles/claude-work/agents" "$CLAUDE_DIR/agents" "agents"
   check_link "$REPO_ROOT/profiles/claude-work/commands" "$CLAUDE_DIR/commands" "commands"
+  check_link "$REPO_ROOT/shared/skills/redshift-guide" "$CLAUDE_DIR/skills/redshift-guide" "redshift-guide skill"
   if have claude; then
     if CLAUDE_CONFIG_DIR="$CLAUDE_DIR" claude plugin list >/dev/null 2>&1; then
       ok "Claude plugins are readable"

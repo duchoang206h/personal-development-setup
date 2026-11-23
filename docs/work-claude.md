@@ -27,10 +27,14 @@ claude-work
 
 - creates `~/.claude-work`
 - links `CLAUDE.md`, `settings.json`, `agents/`, `commands/`
-- links the vendored `stow` skill
+- links the vendored `stow` and `redshift-guide` skills
 - installs the `claude-work` and `fm-work` launchers
 - if `claude` is installed, adds the official marketplace and installs:
   - `superpowers@claude-plugins-official`
+  - `pyright-lsp@claude-plugins-official` (needs `pyright` on PATH)
+  - `security-guidance@claude-plugins-official`
+  - `pr-review-toolkit@claude-plugins-official`
+  - `astronomer-data@astronomer`
   - `pstack@cursor-plugins`
 
 The first `claude-work` run asks you to sign in with the work account. Verify the
@@ -71,7 +75,13 @@ requirements, and a rule to ask before push/PR/deploy actions.
 ### Plugins
 
 - Superpowers (official marketplace).
+- pyright-lsp, security-guidance, pr-review-toolkit (official marketplace).
+- astronomer-data (Astronomer marketplace): Airflow DAG authoring, testing,
+  debugging, 2-to-3 migration, and lineage.
 - pstack (Cursor plugin marketplace; its Claude Code adapter).
+
+See [skills.md](skills.md#backend-stack) for what each one does and its side
+effects.
 
 ## Update
 

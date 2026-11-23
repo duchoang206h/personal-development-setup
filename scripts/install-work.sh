@@ -20,6 +20,7 @@ link_file "$PROFILE/settings.json" "$CLAUDE_DIR/settings.json"
 link_dir "$PROFILE/agents" "$CLAUDE_DIR/agents"
 link_dir "$PROFILE/commands" "$CLAUDE_DIR/commands"
 link_dir "$REPO_ROOT/shared/skills/stow" "$CLAUDE_DIR/skills/stow"
+link_dir "$REPO_ROOT/shared/skills/redshift-guide" "$CLAUDE_DIR/skills/redshift-guide"
 
 install_launcher "$REPO_ROOT/scripts/shell/claude-work" "$BIN/claude-work"
 install_launcher "$REPO_ROOT/scripts/shell/fm-work" "$BIN/fm-work"
@@ -53,6 +54,18 @@ install_plugin() {
 # The official marketplace is normally registered on first interactive launch.
 claude plugin marketplace add anthropics/claude-plugins-official >/dev/null 2>&1 || true
 install_plugin superpowers claude-plugins-official
+
+# Backend (Python) plugins from the official marketplace.
+install_plugin pyright-lsp claude-plugins-official
+install_plugin security-guidance claude-plugins-official
+install_plugin pr-review-toolkit claude-plugins-official
+if ! have pyright-langserver; then
+  warn "pyright-lsp needs pyright on PATH: npm i -g pyright (or pip install pyright)"
+fi
+
+# Airflow skills (authoring, testing, debugging, 2->3 migration, lineage).
+claude plugin marketplace add astronomer/agents >/dev/null 2>&1 || true
+install_plugin astronomer-data astronomer
 
 # pstack's standalone Claude Code distribution comes from Cursor's plugin marketplace.
 claude plugin marketplace add cursor/plugins >/dev/null 2>&1 || true

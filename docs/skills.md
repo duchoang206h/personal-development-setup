@@ -94,6 +94,80 @@ Update:
 npx -y skills@latest update --global --yes
 ```
 
+## Backend stack
+
+Skills for Python, Redshift, Airflow, and PostgreSQL work. `./install.sh work`
+installs all of them into the work profile.
+
+### redshift-guide
+
+Official AWS skill. Stops Claude from writing PostgreSQL habits into Redshift SQL
+(`CREATE INDEX`, `string_agg`, `pg_catalog`, `text`, `SERIAL`). Covers DDL,
+COPY/UNLOAD, system views, query performance, and storage. It is text only, with
+no scripts, and it blocks or confirms destructive SQL.
+
+- Source: <https://github.com/aws/agent-toolkit-for-aws/tree/c542bfe/plugins/aws-data-analytics/skills/redshift-guide>
+- Vendored at `shared/skills/redshift-guide/` (commit `c542bfe`)
+- Claude work: linked into `~/.claude-work/skills/redshift-guide`
+- OpenCode: reachable via `~/.config/opencode/dev-setup-skills`
+
+The full `aws-data-analytics` plugin also contains this skill, but it adds three
+AWS MCP servers that use your AWS credentials. Only the skill is vendored.
+
+Update by replacing the folder from upstream and recording the new commit here.
+
+### astronomer-data
+
+Astronomer's Airflow plugin: `authoring-dags`, `testing-dags`, `debugging-dags`,
+`migrating-airflow-2-to-3`, `tracing-upstream-lineage`,
+`tracing-downstream-lineage`, and more.
+
+- Source: <https://github.com/astronomer/agents>
+- Claude Code: `astronomer-data@astronomer`
+
+Side effects:
+
+- On session start it runs `af --version` in the background (a no-op without `af`).
+- On every turn end it runs `uv run .../analyzing-data/scripts/cli.py stop`, so it
+  expects `uv` on PATH.
+- `analyzing-data` reads warehouse logins from `~/.astro/agents/`. Use a read-only
+  database user or IAM role there. Never give it a production writer.
+
+Redshift connects through the `redshift_connector` dialect; PostgreSQL is built in.
+
+### pyright-lsp
+
+Pyright language server: type errors, go-to-definition, and references for `.py`
+files. Needs `pyright-langserver` on PATH (`npm i -g pyright` or
+`pip install pyright`).
+
+### security-guidance
+
+Anthropic's security review plugin. Warns on risky patterns after edits, runs an
+LLM review of the diff at the end of each turn, and reviews commits and pushes in
+the background.
+
+Side effects: on session start it creates a venv at
+`~/.claude/security/agent-sdk-venv` and pip-installs the Claude Agent SDK. The
+end-of-turn review costs extra tokens.
+
+### pr-review-toolkit
+
+Anthropic's review agents for comments, tests, silent failures, error handling,
+type design, and simplification. No hooks.
+
+### Considered and skipped
+
+- `redshift-api` (anthropics/claude-tag-plugins): built for Claude Tag, which signs
+  its requests. In Claude Code they do not authenticate, and its script runs any
+  SQL, including writes.
+- `databases-on-aws`: covers Aurora DSQL only.
+- Generic "senior-backend" community skills: overlap with Superpowers and are
+  unreviewed.
+
+PostgreSQL conventions (naming, migrations, indexing, lock-safe changes) will be a
+custom skill, not a community one.
+
 ## Adding another skill pack
 
 For OpenCode, the `skills` CLI is the simplest path:
