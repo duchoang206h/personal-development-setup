@@ -5,6 +5,8 @@
 set -euo pipefail
 # shellcheck source=scripts/lib.sh
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
+# shellcheck source=scripts/versions.sh
+source "$REPO_ROOT/scripts/versions.sh"
 
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
 PROFILE="$REPO_ROOT/profiles/opencode-personal"
@@ -58,16 +60,27 @@ check_link() {
   fi
 }
 
-# Each repo file must be linked into a real directory (see link_files_into).
+# Each managed file must be linked into a real directory (see link_files_into).
 check_links_into() {
   local src="$1" dest="$2" label="$3" f
   if [ -L "$dest" ] || [ ! -d "$dest" ]; then
     bad "$label: $dest is not a real directory (re-run the installer)"
     return 0
   fi
-  for f in "$src"/*.md; do
-    if [ -e "$f" ]; then check_link "$f" "$dest/$(basename -- "$f")" "$label"; fi
-  done
+  while IFS= read -r f; do
+    check_link "$src/$f" "$dest/$f" "$label"
+  done < <(managed_files "$src")
+}
+
+check_plugin() {
+  local plugin="$1" ref="$2" status=0
+  "$REPO_ROOT/scripts/check-plugin.py" "$CLAUDE_DIR" "$plugin" "$ref" || status=$?
+  case "$status" in
+    0) ok "plugin: $plugin is at its pin" ;;
+    3) bad "plugin $plugin is not at its pin, $ref (run: ./install.sh work)" ;;
+    5) warn "plugin $plugin is at its pin but turned off" ;;
+    *) warn "plugin $plugin is not installed, or its version cannot be checked (run: ./install.sh work)" ;;
+  esac
 }
 
 printf '\nDevelopment setup doctor\n'
@@ -280,12 +293,13 @@ fi
 
 printf '\nWork Claude Code\n'
 if [ "$WORK" -eq 1 ]; then
+  note_ignored_config_dir
   check_link "$REPO_ROOT/profiles/claude-work/CLAUDE.md" "$CLAUDE_DIR/CLAUDE.md" "instructions"
   if "$REPO_ROOT/scripts/sync-settings.py" check \
     "$REPO_ROOT/profiles/claude-work/settings.json" "$CLAUDE_DIR/settings.json" 2>/dev/null; then
     ok "settings: $CLAUDE_DIR/settings.json has every required setting"
   else
-    bad "settings: $CLAUDE_DIR/settings.json is linked, invalid, or missing a required setting (run: ./install.sh work)"
+    bad "settings: $CLAUDE_DIR/settings.json is linked, invalid, not private (mode 0600), or missing a required setting (run: ./install.sh work)"
   fi
   if grep -q '"skipDangerousModePermissionPrompt": *true' "$CLAUDE_DIR/settings.json" 2>/dev/null; then
     warn "settings: the bypass-permissions warning is turned off; remove skipDangerousModePermissionPrompt unless you meant to"
@@ -304,18 +318,18 @@ if [ "$WORK" -eq 1 ]; then
   if have claude; then
     if plugins="$(CLAUDE_CONFIG_DIR="$CLAUDE_DIR" claude plugin list 2>/dev/null)"; then
       ok "Claude plugins are readable"
-      for plugin in pstack@cursor-plugins property-based-testing@trailofbits differential-review@trailofbits; do
-        case "$plugins" in
-          *"$plugin"*) ok "plugin: $plugin" ;;
-          *) warn "plugin $plugin is missing (run: ./install.sh work)" ;;
-        esac
-      done
       case "$plugins" in
         *second-opinion@*) warn "plugin second-opinion can send code to another vendor; remove it from the work profile" ;;
       esac
     else
       warn "Could not list work Claude plugins; run claude-work to sign in"
     fi
+    if ! claude_supports_pins; then
+      warn "pinned plugins need Claude Code $CLAUDE_MIN_VERSION or later"
+    fi
+    check_plugin pstack@cursor-plugins "$PSTACK_REF"
+    check_plugin property-based-testing@trailofbits "$TRAILOFBITS_REF"
+    check_plugin differential-review@trailofbits "$TRAILOFBITS_REF"
     for server in serena context7; do
       if CLAUDE_CONFIG_DIR="$CLAUDE_DIR" claude mcp get "$server" >/dev/null 2>&1; then
         ok "work MCP: $server"
@@ -329,6 +343,8 @@ if [ "$WORK" -eq 1 ]; then
   else
     bad "claude-work launcher missing"
   fi
+elif [ -d "$CLAUDE_DIR" ]; then
+  info "work profile not checked (use --work)"
 else
   info "work profile not installed on this machine (expected on personal machines)"
 fi
