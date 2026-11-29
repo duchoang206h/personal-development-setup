@@ -68,7 +68,7 @@ cd ~/projects/development-setup
 
 ./install.sh personal      # link OpenCode config into ~/.config/opencode
 ./install.sh skills        # pstack, Trail of Bits, stow, and simple-english for OpenCode
-./install.sh firstmate     # clone firstmate, create personal FM_HOME, install launchers
+./install.sh firstmate     # clone the private firstmate fork, create personal FM_HOME, install launchers
 
 ./doctor.sh
 opencode
