@@ -1,6 +1,7 @@
 # Skills and plugins
 
-The setup installs four things, each for a different job.
+This page lists the skills and plugins that the setup installs, what each one is for,
+and which are pinned.
 
 ## Update everything
 
@@ -11,7 +12,8 @@ Run this command from any OpenCode session:
 ```
 
 The command runs `./install.sh skills` and then `./doctor.sh`. It updates stow and
-simple-english and reinstalls pstack at its pinned commit. It does not update
+simple-english, and reinstalls pstack and the two Trail of Bits skills at their pinned
+commits. If one step fails, the command stops, and older skills can remain. It does not update
 Superpowers, which is pinned, or firstmate, which has its own update command.
 
 ## pstack
@@ -96,8 +98,9 @@ Update:
 
 ## Backend stack
 
-Skills for Python, Redshift, Airflow, and PostgreSQL work. `./install.sh work`
-installs all of them into the work profile.
+Skills and plugins for Python, Redshift, and Airflow work, plus testing and security
+review. `./install.sh work` installs them into the work profile. There is no
+PostgreSQL skill yet.
 
 ### redshift-guide
 

@@ -31,7 +31,7 @@ development-setup/
 │   ├── dsh-superagent/         # DSH profile machine-config template
 │   └── claude-work/            # work Claude settings, agents, commands
 ├── shared/
-│   └── skills/stow/            # vendored firstmate stow skill (MIT)
+│   └── skills/                 # vendored stow (MIT) and redshift-guide skills
 ├── scripts/
 │   ├── install-personal.sh
 │   ├── install-work.sh
@@ -43,8 +43,10 @@ development-setup/
 │   ├── install-claude-tools.sh
 │   ├── doctor.sh
 │   ├── lib.sh
-│   ├── versions.sh             # pinned pstack and skills CLI versions
+│   ├── versions.sh             # pinned plugins, skills, and tool versions
 │   ├── sync-settings.py        # merges required work settings
+│   ├── detach-profiles.sh      # separates old linked profiles before an update
+│   ├── check-plugin.py         # checks a plugin against its pin
 │   ├── check-profile-files.sh  # guards profiles/ against stray files
 │   └── shell/                  # claude-work, opencode-personal, fm-personal, fm-work, dsh-superagent
 ├── tests/smoke.sh              # offline installer tests
@@ -65,7 +67,7 @@ development-setup/
 cd ~/projects/development-setup
 
 ./install.sh personal      # link OpenCode config into ~/.config/opencode
-./install.sh skills        # pstack, stow, and simple-english for OpenCode
+./install.sh skills        # pstack, Trail of Bits, stow, and simple-english for OpenCode
 ./install.sh firstmate     # clone firstmate, create personal FM_HOME, install launchers
 
 ./doctor.sh
@@ -80,8 +82,10 @@ opencode
 
 The installers are idempotent. Existing files, and symlinks
 that point outside this repo, are moved to
-`~/.local/state/development-setup/backups/<timestamp>/` before they are replaced.
-Symlinks into this repo are replaced without a backup.
+a new directory in `~/.local/state/development-setup/backups/` before they are
+replaced. Identical files and symlinks into this repo need no backup. **If you are
+updating an older install, read [Before you pull](docs/work-claude.md#before-you-pull)
+first.**
 
 ## Optional agent tools
 
@@ -131,10 +135,10 @@ claude-work                # first run: sign in with the work account
 ./doctor.sh
 ```
 
-`install.sh work` installs the Claude plugins `superpowers@claude-plugins-official`
-and `pstack@cursor-plugins`, and links the local `stow` skill. If the work machine
-does not allow third-party plugins, remove those lines from
-`scripts/install-work.sh` and keep the repo-managed commands and settings.
+`install.sh work` also installs several third-party plugins;
+[Work Claude Code profile](docs/work-claude.md#install-on-the-work-machine) lists them
+all. If the work machine does not allow them, use
+`INSTALL_PLUGINS=0 ./install.sh work`.
 
 ## Daily use
 
@@ -157,7 +161,8 @@ Useful skills and commands:
 - `/handoff` — compact the session into a handoff note.
 - `/stow` — save durable session knowledge through the stow skill.
 - `simple-english` — rewrite docs or replies in plain English.
-- `/update-skills` — update pstack, stow, and simple-english, then run the doctor.
+- `/update-skills` — update stow and simple-english, reinstall the pinned pstack and
+  Trail of Bits skills, then run the doctor.
 
 ## Safety rules
 
@@ -168,10 +173,13 @@ Useful skills and commands:
 - Firstmate homes live under `~/.local/share/firstmate/`, outside this repo.
 - `install-work.sh` does not bypass corporate policy. If your organization manages
   Claude Code settings, managed settings still win.
-- Review third-party skills and plugins before use. The Trail of Bits
-  skills and pstack are each pinned to one commit in both profiles. For pstack, each harness uses its own copy from that commit, so their contents can differ. The `skills` CLI and OpenCode's
-  Superpowers (`v7.0.0`) are pinned too. Not pinned: stow and simple-english (OpenCode), the other
-  Claude plugins (including Superpowers), and the firstmate checkout, which has
+- Review third-party skills and plugins before use. The Trail of Bits skills and
+  pstack are each pinned to one commit in both profiles. For pstack, each harness uses
+  its own copy from that commit, so their contents can differ. If a plugin step fails,
+  an older Claude plugin can still be in use; the installer exits with an error. The
+  `skills` CLI version and OpenCode's Superpowers (`v7.0.0`) are pinned too, but not
+  everything the CLI downloads. Not pinned: stow and simple-english (OpenCode), the
+  other Claude plugins (including Superpowers), and the firstmate checkout, which has
   its own updater.
 - Context7 is a remote service. Prompts and library queries leave the machine
   when the agent uses it.
@@ -183,9 +191,12 @@ Useful skills and commands:
 
 ## Updating
 
+On an older install, follow [Before you pull](docs/work-claude.md#before-you-pull)
+before any Git command that changes files.
+
 ```sh
 ./install.sh personal      # re-link after changing profile files
-./install.sh skills        # update pstack, stow, and simple-english
+./install.sh skills        # update stow and simple-english; reinstall pinned skills
 ./install.sh firstmate     # create/repair the home and launchers (does not pull)
 ./install.sh dsh --update  # pull and rebuild the superagent bundle
 ./install.sh tools         # reinstall pinned nono and upgrade Serena
@@ -204,3 +215,4 @@ update path.
 - [Firstmate](docs/firstmate.md)
 - [DSH superagent](docs/dsh-superagent.md)
 - [Skills and plugins](docs/skills.md)
+- [Per-project skills](docs/per-project-skills.md)
