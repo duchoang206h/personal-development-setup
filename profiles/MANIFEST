@@ -1,0 +1,17 @@
+profiles/claude-work/CLAUDE.md
+profiles/claude-work/agents/reviewer.md
+profiles/claude-work/commands/handoff.md
+profiles/claude-work/commands/plan.md
+profiles/claude-work/commands/review.md
+profiles/claude-work/commands/ship.md
+profiles/claude-work/settings.json
+profiles/dsh-superagent/cordis.patch.yml
+profiles/opencode-personal/AGENTS.md
+profiles/opencode-personal/agents/reviewer.md
+profiles/opencode-personal/commands/handoff.md
+profiles/opencode-personal/commands/plan.md
+profiles/opencode-personal/commands/poteto.md
+profiles/opencode-personal/commands/review.md
+profiles/opencode-personal/commands/ship.md
+profiles/opencode-personal/commands/update-skills.md
+profiles/opencode-personal/opencode.jsonc

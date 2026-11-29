@@ -13,9 +13,9 @@ Commands:
   skills [--target]   Install pstack + stow (personal, work, or both)
   firstmate [--work]  Clone firstmate and prepare a home + launcher
   dsh [--update]      Install the personal DeepSeek Harness superagent profile
-  tools               Install agent tools (nono, Serena, Context7) for OpenCode + Claude Code
+  tools               Install agent tools (no Context7 in the work profile)
   all                 personal + skills + firstmate + doctor (no work profile)
-  doctor              Check the installed setup
+  doctor [--personal] [--work]  Check installed (or named) profiles
   help                Show this message
 
 Examples:
