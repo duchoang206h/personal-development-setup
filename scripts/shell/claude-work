@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-export CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude-work}"
+# Ignore the caller's CLAUDE_CONFIG_DIR: it may point at another profile. Say so,
+# because older versions used it.
+if [ -z "${CLAUDE_WORK_CONFIG_DIR:-}" ] && [ -n "${CLAUDE_CONFIG_DIR:-}" ] &&
+  [ "$CLAUDE_CONFIG_DIR" != "$HOME/.claude-work" ]; then
+  echo "claude-work: ignoring CLAUDE_CONFIG_DIR=$CLAUDE_CONFIG_DIR and using $HOME/.claude-work" >&2
+  echo "claude-work: to use another work directory, export CLAUDE_WORK_CONFIG_DIR in your shell profile" >&2
+fi
+export CLAUDE_CONFIG_DIR="${CLAUDE_WORK_CONFIG_DIR:-$HOME/.claude-work}"
 
 if ! command -v claude >/dev/null 2>&1; then
   echo "claude-work: claude is not installed or not on PATH" >&2

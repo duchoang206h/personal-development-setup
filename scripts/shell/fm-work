@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-export CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude-work}"
+# Ignore the caller's CLAUDE_CONFIG_DIR: it may point at another profile. Say so,
+# because older versions used it.
+if [ -z "${CLAUDE_WORK_CONFIG_DIR:-}" ] && [ -n "${CLAUDE_CONFIG_DIR:-}" ] &&
+  [ "$CLAUDE_CONFIG_DIR" != "$HOME/.claude-work" ]; then
+  echo "fm-work: ignoring CLAUDE_CONFIG_DIR=$CLAUDE_CONFIG_DIR and using $HOME/.claude-work" >&2
+  echo "fm-work: to use another work directory, export CLAUDE_WORK_CONFIG_DIR in your shell profile" >&2
+fi
+export CLAUDE_CONFIG_DIR="${CLAUDE_WORK_CONFIG_DIR:-$HOME/.claude-work}"
 FM_ROOT="${FIRSTMATE_ROOT:-$HOME/projects/firstmate}"
 FM_HOME="${FIRSTMATE_WORK_HOME:-$HOME/.local/share/firstmate/work}"
 

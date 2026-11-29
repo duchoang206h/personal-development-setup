@@ -19,8 +19,8 @@ Files linked from `profiles/opencode-personal/`:
 | --- | --- |
 | `opencode.jsonc` | `~/.config/opencode/opencode.jsonc` |
 | `AGENTS.md` | `~/.config/opencode/AGENTS.md` |
-| `agents/` | `~/.config/opencode/agents/` |
-| `commands/` | `~/.config/opencode/commands/` |
+| `agents/` (files in `profiles/MANIFEST`) | `~/.config/opencode/agents/` |
+| `commands/` (files in `profiles/MANIFEST`) | `~/.config/opencode/commands/` |
 | `shared/skills/` | `~/.config/opencode/dev-setup-skills/` |
 
 pstack lives outside the repo in `~/.agents/skills/`, which OpenCode discovers
@@ -58,28 +58,43 @@ config or the work Claude config.
 - Firstmate home: `~/.local/share/firstmate/work`
 - Firstmate launcher: `fm-work`
 
-Files linked from `profiles/claude-work/`:
+Files managed from `profiles/claude-work/`:
 
 | Repo path | Live path |
 | --- | --- |
 | `CLAUDE.md` | `~/.claude-work/CLAUDE.md` |
-| `settings.json` | `~/.claude-work/settings.json` |
-| `agents/` | `~/.claude-work/agents/` |
-| `commands/` | `~/.claude-work/commands/` |
+| `settings.json` (merged, not linked) | `~/.claude-work/settings.json` |
+| `agents/` (files in `profiles/MANIFEST`) | `~/.claude-work/agents/` |
+| `commands/` (files in `profiles/MANIFEST`) | `~/.claude-work/commands/` |
+| `skills/*/` (each skill, if any) | `~/.claude-work/skills/` |
 | `shared/skills/stow/` | `~/.claude-work/skills/stow/` |
+| `shared/skills/redshift-guide/` | `~/.claude-work/skills/redshift-guide/` |
 
 Claude Code writes credentials, history, and session state into
 `~/.claude-work/`. Those files stay there and are never linked into this repo.
-The repo only owns the linked configuration files.
+The repo owns only the linked files and the required values in `settings.json`.
+`agents/` and `commands/` are real directories, so new files there stay out of
+this repo. Only files listed in `profiles/MANIFEST` are linked. If the installer finds
+an old directory symlink, it uses `scripts/detach-profiles.sh` to make a checked copy
+of everything in it first, so your own files stay in the live profile.
+`scripts/check-profile-files.sh` fails if `profiles/` differs from the manifest. Do
+not delete the files it reports until you have checked the live copies.
 
 ## Why symlinks instead of copies
 
-Editing a file in this repo updates the live profile immediately. The installers
-move pre-existing regular files into
-`~/.local/state/development-setup/backups/<timestamp>/` before replacing them.
+Editing a linked file in this repo updates the live profile immediately. The
+installers move existing files, and symlinks that point outside this repo, into a new
+private directory under `~/.local/state/development-setup/backups/` before replacing
+them. An identical file is replaced without a backup. `LINKS.txt` records where moved
+links were. Old directory symlinks are copied, not moved; their backups list the
+original paths in `SOURCES.txt`.
 Symlinks that already point at the repo are left alone, so installs are idempotent.
-The DSH machine config is the one exception: it is rendered, because `stateDir`
-must be an absolute path.
+There are two exceptions. The DSH machine config is rendered, because `stateDir`
+must be an absolute path. The work `settings.json` is merged, because Claude Code
+writes to it. The installer adds the required values, keeps other live settings,
+saves a backup first, and makes the file readable only by you. It never removes a rule, so if you delete one from the
+repo, delete it from the live file too. Re-run `./install.sh work` after editing
+the repo's copy.
 
 ## Why `CLAUDE_CONFIG_DIR`
 
@@ -90,13 +105,15 @@ boundary without changing the default `claude` behavior on a personal machine.
 The wrapper exports the variable:
 
 ```sh
-export CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude-work}"
+export CLAUDE_CONFIG_DIR="${CLAUDE_WORK_CONFIG_DIR:-$HOME/.claude-work}"
 exec claude "$@"
 ```
 
-A work session started through `claude-work` cannot pick up personal
-`~/.claude` credentials or plugins. If `CLAUDE_CONFIG_DIR` is already set to a
-company-managed location, the wrapper preserves it.
+A session started through `claude-work` does not use the config, sign-in files, or
+plugins in `~/.claude`. It still inherits environment variables, including any that
+hold credentials. The wrapper, installers, and doctor ignore the caller's
+`CLAUDE_CONFIG_DIR` for the work profile. For another location, see
+[Custom directory](work-claude.md#custom-directory).
 
 ## Firstmate homes
 
@@ -133,7 +150,7 @@ worktrees through treehouse, so parallel tasks do not collide.
   - `FIRSTMATE_ROOT`
   - `FIRSTMATE_PERSONAL_HOME`
   - `FIRSTMATE_WORK_HOME`
-  - `CLAUDE_CONFIG_DIR`
+  - `CLAUDE_WORK_CONFIG_DIR`
   - `XDG_CONFIG_HOME`
   - `XDG_STATE_HOME`
   - `DSH_HOME`

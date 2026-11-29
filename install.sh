@@ -15,7 +15,7 @@ Commands:
   dsh [--update]      Install the personal DeepSeek Harness superagent profile
   tools               Install agent tools (nono, Serena, Context7) for OpenCode + Claude Code
   all                 personal + skills + firstmate + doctor (no work profile)
-  doctor              Check the installed setup
+  doctor [--personal] [--work]  Check installed (or named) profiles
   help                Show this message
 
 Examples:

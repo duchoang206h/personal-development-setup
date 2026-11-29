@@ -52,8 +52,7 @@ fi
 # 2. Build the bundle.
 log "Installing bundle dependencies"
 if ! ( cd "$CHECKOUT" && pnpm install --frozen-lockfile ); then
-  warn "Frozen lockfile install failed; retrying with a normal install"
-  ( cd "$CHECKOUT" && pnpm install )
+  die "pnpm install --frozen-lockfile failed. The lockfile may not match package.json; fix or update $CHECKOUT, then re-run. Not retrying, because an unlocked install could pull unreviewed versions."
 fi
 log "Building bundle"
 ( cd "$CHECKOUT" && pnpm build )

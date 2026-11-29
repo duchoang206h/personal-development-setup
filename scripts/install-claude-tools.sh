@@ -6,7 +6,7 @@ set -euo pipefail
 # shellcheck source=scripts/lib.sh
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
-WORK_DIR="$HOME/.claude-work"
+WORK_DIR="$WORK_CLAUDE_DIR"
 
 check_target_platform
 if ! have claude; then
