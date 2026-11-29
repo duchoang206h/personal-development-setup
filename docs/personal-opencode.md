@@ -41,7 +41,9 @@ install is removed.
   - ask before reading `.env` files
   - deny `sudo`
   - deny force-push
-  - deny catastrophic `rm -rf /` and `rm -rf ~`
+  - deny catastrophic `rm -rf /` and `rm -rf ~`. These match exact text, so
+    `rm -rf ~/` or `rm -rf "$HOME"` gets past them. They are only a backstop;
+    nono is the real safety layer.
 - Update checks notify instead of auto-installing.
 
 No default model is set. Pick one with `/model` so the config stays portable

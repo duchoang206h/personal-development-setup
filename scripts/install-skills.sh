@@ -3,6 +3,8 @@
 set -euo pipefail
 # shellcheck source=scripts/lib.sh
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
+# shellcheck source=scripts/versions.sh
+source "$REPO_ROOT/scripts/versions.sh"
 
 TARGET="personal"
 if [ "${1:-}" = "--target" ]; then
@@ -21,20 +23,27 @@ esac
 install_opencode_skills() {
   require npx
   log "Installing pstack for OpenCode (all skills)"
-  npx -y skills@latest add backnotprop/pstack \
+  npx -y "skills@$SKILLS_CLI_VERSION" add "https://github.com/cursor/plugins/tree/$PSTACK_REF/pstack" \
     --global --agent opencode --skill '*' --yes
 
+  local skill
+  for skill in property-based-testing differential-review; do
+    log "Installing $skill (Trail of Bits) for OpenCode"
+    npx -y "skills@$SKILLS_CLI_VERSION" add "trailofbits/skills@$TRAILOFBITS_REF" \
+      --global --agent opencode --skill "$skill" --yes
+  done
+
   log "Installing firstmate's standalone stow skill for OpenCode"
-  npx -y skills@latest add kunchenguid/firstmate \
+  npx -y "skills@$SKILLS_CLI_VERSION" add kunchenguid/firstmate \
     --global --agent opencode --skill stow --yes
 
   log "Installing the Simple English writing skill for OpenCode"
-  npx -y skills@latest add AminBlg/SimpleEnglish \
+  npx -y "skills@$SKILLS_CLI_VERSION" add AminBlg/SimpleEnglish \
     --global --agent opencode --skill simple-english --yes
 }
 
 install_work_skills() {
-  local claude_dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude-work}"
+  local claude_dir="$WORK_CLAUDE_DIR"
   mkdir -p "$claude_dir/skills"
   link_dir "$REPO_ROOT/shared/skills/stow" "$claude_dir/skills/stow"
   log "Linked stow into $claude_dir/skills"

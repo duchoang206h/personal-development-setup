@@ -1,8 +1,32 @@
 #!/usr/bin/env bash
 # Read-only health check for the development setup.
+# usage: doctor.sh [--personal] [--work]
+# With no flags, it checks each profile that is installed.
 set -euo pipefail
 # shellcheck source=scripts/lib.sh
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
+# shellcheck source=scripts/versions.sh
+source "$REPO_ROOT/scripts/versions.sh"
+
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
+PROFILE="$REPO_ROOT/profiles/opencode-personal"
+CLAUDE_DIR="$WORK_CLAUDE_DIR"
+PERSONAL=0
+WORK=0
+for arg in "$@"; do
+  case "$arg" in
+    --personal) PERSONAL=1 ;;
+    --work) WORK=1 ;;
+    *) die "usage: doctor.sh [--personal] [--work]" ;;
+  esac
+done
+if [ "$#" -eq 0 ]; then
+  if [ -L "$CONFIG/opencode.jsonc" ] || [ -L "$CONFIG/dev-setup-skills" ] ||
+    [ -L "$HOME/.local/bin/opencode-personal" ]; then
+    PERSONAL=1
+  fi
+  if [ -d "$CLAUDE_DIR" ]; then WORK=1; fi
+fi
 
 FAIL=0
 WARN=0
@@ -36,16 +60,43 @@ check_link() {
   fi
 }
 
+# Each managed file must be linked into a real directory (see link_files_into).
+check_links_into() {
+  local src="$1" dest="$2" label="$3" f
+  if [ -L "$dest" ] || [ ! -d "$dest" ]; then
+    bad "$label: $dest is not a real directory (re-run the installer)"
+    return 0
+  fi
+  while IFS= read -r f; do
+    check_link "$src/$f" "$dest/$f" "$label"
+  done < <(managed_files "$src")
+}
+
+check_plugin() {
+  local plugin="$1" ref="$2" status=0
+  "$REPO_ROOT/scripts/check-plugin.py" "$CLAUDE_DIR" "$plugin" "$ref" || status=$?
+  case "$status" in
+    0) ok "plugin: $plugin is at its pin" ;;
+    3) bad "plugin $plugin is not at its pin, $ref (run: ./install.sh work)" ;;
+    5) warn "plugin $plugin is at its pin but turned off" ;;
+    *) warn "plugin $plugin is not installed, or its version cannot be checked (run: ./install.sh work)" ;;
+  esac
+}
+
 printf '\nDevelopment setup doctor\n'
 printf '=========================\n'
 
 printf '\nCore tools\n'
 check_cmd git yes
-check_cmd node yes
-check_cmd npm yes
-check_cmd npx yes
-check_cmd opencode yes
-check_cmd tmux yes
+if [ "$PERSONAL" -eq 1 ]; then
+  for cmd in node npm npx opencode tmux; do check_cmd "$cmd" yes; done
+else
+  check_cmd tmux no
+fi
+if [ "$WORK" -eq 1 ]; then
+  check_cmd claude yes
+  check_cmd python3 yes
+fi
 check_cmd gh no
 check_cmd nono no
 check_cmd serena no
@@ -58,17 +109,20 @@ if have gh; then
   fi
 fi
 
+if [ "$PERSONAL" -eq 0 ] && [ "$WORK" -eq 0 ]; then
+  bad "no profile is installed; run ./install.sh personal or ./install.sh work"
+fi
+
+if [ "$PERSONAL" -eq 1 ]; then
 printf '\nPersonal OpenCode\n'
-CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
-PROFILE="$REPO_ROOT/profiles/opencode-personal"
 if [ -f "$CONFIG/opencode.jsonc" ]; then
   check_link "$PROFILE/opencode.jsonc" "$CONFIG/opencode.jsonc" "config"
 else
   bad "OpenCode config missing; run ./install.sh personal"
 fi
 check_link "$PROFILE/AGENTS.md" "$CONFIG/AGENTS.md" "global instructions"
-check_link "$PROFILE/agents" "$CONFIG/agents" "agents"
-check_link "$PROFILE/commands" "$CONFIG/commands" "commands"
+check_links_into "$PROFILE/agents" "$CONFIG/agents" "agents"
+check_links_into "$PROFILE/commands" "$CONFIG/commands" "commands"
 check_link "$REPO_ROOT/shared/skills" "$CONFIG/dev-setup-skills" "local skills"
 if [ -f "$CONFIG/dev-setup-skills/stow/SKILL.md" ]; then
   ok "stow skill is reachable"
@@ -132,6 +186,13 @@ if [ -f "$HOME/.agents/skills/poteto-mode/SKILL.md" ]; then
 else
   warn "pstack is not installed (run: ./install.sh skills)"
 fi
+for skill in property-based-testing differential-review; do
+  if [ -f "$HOME/.agents/skills/$skill/SKILL.md" ]; then
+    ok "$skill (OpenCode global)"
+  else
+    warn "$skill is not installed globally (run: ./install.sh skills)"
+  fi
+done
 if [ -f "$HOME/.agents/skills/stow/SKILL.md" ]; then
   ok "stow (OpenCode global)"
 else
@@ -173,6 +234,8 @@ else
   warn "personal firstmate home missing (run: ./install.sh firstmate)"
 fi
 
+fi # personal
+
 printf '\nFirstmate toolchain\n'
 for cmd in tasks-axi quota-axi gh-axi chrome-devtools-axi treehouse no-mistakes; do
   if have "$cmd"; then
@@ -192,7 +255,7 @@ if have nono; then
   ok "nono: $(nono --version 2>/dev/null || echo installed)"
   if nono list --installed 2>/dev/null | grep -q '^nolabs-ai/opencode'; then
     ok "nono OpenCode pack"
-  else
+  elif [ "$PERSONAL" -eq 1 ]; then
     warn "nono OpenCode pack is missing (run: nono pull nolabs-ai/opencode)"
   fi
   if nono list --installed 2>/dev/null | grep -q '^nolabs-ai/claude[[:space:]]'; then
@@ -207,7 +270,7 @@ if have serena; then
   ok "serena: $(serena --version 2>/dev/null || echo installed)"
   if grep -q '"serena"' "$CONFIG/opencode.jsonc" 2>/dev/null; then
     ok "Serena MCP is configured"
-  else
+  elif [ "$PERSONAL" -eq 1 ]; then
     warn "Serena MCP is not configured in $CONFIG/opencode.jsonc"
   fi
 else
@@ -215,10 +278,10 @@ else
 fi
 if grep -q '"context7"' "$CONFIG/opencode.jsonc" 2>/dev/null; then
   ok "Context7 MCP is configured"
-else
+elif [ "$PERSONAL" -eq 1 ]; then
   warn "Context7 MCP is not configured in $CONFIG/opencode.jsonc"
 fi
-if have claude; then
+if [ "$PERSONAL" -eq 1 ] && have claude; then
   for server in serena context7; do
     if env -u CLAUDE_CONFIG_DIR claude mcp get "$server" >/dev/null 2>&1; then
       ok "Claude Code MCP: $server"
@@ -229,18 +292,44 @@ if have claude; then
 fi
 
 printf '\nWork Claude Code\n'
-CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude-work}"
-if [ -d "$CLAUDE_DIR" ]; then
+if [ "$WORK" -eq 1 ]; then
+  note_ignored_config_dir
   check_link "$REPO_ROOT/profiles/claude-work/CLAUDE.md" "$CLAUDE_DIR/CLAUDE.md" "instructions"
-  check_link "$REPO_ROOT/profiles/claude-work/settings.json" "$CLAUDE_DIR/settings.json" "settings"
-  check_link "$REPO_ROOT/profiles/claude-work/agents" "$CLAUDE_DIR/agents" "agents"
-  check_link "$REPO_ROOT/profiles/claude-work/commands" "$CLAUDE_DIR/commands" "commands"
+  if "$REPO_ROOT/scripts/sync-settings.py" check \
+    "$REPO_ROOT/profiles/claude-work/settings.json" "$CLAUDE_DIR/settings.json" 2>/dev/null; then
+    ok "settings: $CLAUDE_DIR/settings.json has every required setting"
+  else
+    bad "settings: $CLAUDE_DIR/settings.json is linked, invalid, not private (mode 0600), or missing a required setting (run: ./install.sh work)"
+  fi
+  if grep -q '"skipDangerousModePermissionPrompt": *true' "$CLAUDE_DIR/settings.json" 2>/dev/null; then
+    warn "settings: the bypass-permissions warning is turned off; remove skipDangerousModePermissionPrompt unless you meant to"
+  fi
+  check_links_into "$REPO_ROOT/profiles/claude-work/agents" "$CLAUDE_DIR/agents" "agents"
+  check_links_into "$REPO_ROOT/profiles/claude-work/commands" "$CLAUDE_DIR/commands" "commands"
+  if [ -e "$CLAUDE_DIR/skills/second-opinion" ]; then
+    warn "skill second-opinion can send code to another vendor; remove it from the work profile"
+  fi
+  for skill in "$REPO_ROOT"/profiles/claude-work/skills/*/; do
+    if [ -f "$skill/SKILL.md" ]; then
+      check_link "${skill%/}" "$CLAUDE_DIR/skills/$(basename -- "$skill")" "profile skill"
+    fi
+  done
+  check_link "$REPO_ROOT/shared/skills/redshift-guide" "$CLAUDE_DIR/skills/redshift-guide" "redshift-guide skill"
   if have claude; then
-    if CLAUDE_CONFIG_DIR="$CLAUDE_DIR" claude plugin list >/dev/null 2>&1; then
+    if plugins="$(CLAUDE_CONFIG_DIR="$CLAUDE_DIR" claude plugin list 2>/dev/null)"; then
       ok "Claude plugins are readable"
+      case "$plugins" in
+        *second-opinion@*) warn "plugin second-opinion can send code to another vendor; remove it from the work profile" ;;
+      esac
     else
       warn "Could not list work Claude plugins; run claude-work to sign in"
     fi
+    if ! claude_supports_pins; then
+      warn "pinned plugins need Claude Code $CLAUDE_MIN_VERSION or later"
+    fi
+    check_plugin pstack@cursor-plugins "$PSTACK_REF"
+    check_plugin property-based-testing@trailofbits "$TRAILOFBITS_REF"
+    check_plugin differential-review@trailofbits "$TRAILOFBITS_REF"
     for server in serena context7; do
       if CLAUDE_CONFIG_DIR="$CLAUDE_DIR" claude mcp get "$server" >/dev/null 2>&1; then
         ok "work MCP: $server"
@@ -248,14 +337,14 @@ if [ -d "$CLAUDE_DIR" ]; then
         warn "work MCP $server is missing (run: ./install.sh tools)"
       fi
     done
-  else
-    warn "claude is not installed; work profile is staged but unusable"
   fi
   if [ -x "$HOME/.local/bin/claude-work" ]; then
     ok "claude-work launcher"
   else
     bad "claude-work launcher missing"
   fi
+elif [ -d "$CLAUDE_DIR" ]; then
+  info "work profile not checked (use --work)"
 else
   info "work profile not installed on this machine (expected on personal machines)"
 fi

@@ -23,8 +23,8 @@ fi
 
 link_file "$PROFILE/opencode.jsonc" "$CONFIG/opencode.jsonc"
 link_file "$PROFILE/AGENTS.md" "$CONFIG/AGENTS.md"
-link_dir "$PROFILE/agents" "$CONFIG/agents"
-link_dir "$PROFILE/commands" "$CONFIG/commands"
+link_files_into "$PROFILE/agents" "$CONFIG/agents"
+link_files_into "$PROFILE/commands" "$CONFIG/commands"
 link_dir "$REPO_ROOT/shared/skills" "$CONFIG/dev-setup-skills"
 
 install_launcher "$REPO_ROOT/scripts/shell/opencode-personal" "$BIN/opencode-personal"
