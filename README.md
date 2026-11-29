@@ -94,8 +94,8 @@ current library documentation.
 ```
 
 `install.sh tools` installs nono and Serena, registers Serena and Context7 with
-the default Claude Code profile, then runs the doctor. It adds nothing to the work
-profile and removes a user-scope Context7 entry found there. The personal
+the default Claude Code profile, and with the work profile if it is installed, then
+runs the doctor. The personal
 configuration already contains the Context7 entry. The command does not need a
 Context7 key. See [Agent tools](docs/agent-tools.md) for context cost, removal,
 and limits.

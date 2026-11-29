@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Register agent tools with Claude Code: Serena and Context7 in the default profile
-# (~/.claude). The work profile is opt-in (CLAUDE_TOOL_TARGETS="work" or
-# "default work") and gets Serena only. Context7 is a remote service, so it is never
-# added to the work profile, and every run removes an existing user-scope entry.
+# Register the agent tools (Serena + Context7 MCP) with Claude Code.
+# Targets the default profile (~/.claude) and the work profile (~/.claude-work)
+# when it is installed. Set CLAUDE_TOOL_TARGETS to override, e.g. "default work".
 set -euo pipefail
 # shellcheck source=scripts/lib.sh
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -19,6 +18,7 @@ if [ -n "${CLAUDE_TOOL_TARGETS:-}" ]; then
   read -r -a TARGETS <<<"$CLAUDE_TOOL_TARGETS"
 else
   TARGETS=(default)
+  [ -d "$WORK_DIR" ] && TARGETS+=(work)
 fi
 
 # Run claude against one profile without leaking a caller's CLAUDE_CONFIG_DIR.
@@ -49,16 +49,8 @@ for target in "${TARGETS[@]}"; do
   else
     warn "[$target] serena is not installed; skipping Serena MCP (run: ./scripts/install-serena.sh)"
   fi
-  if [ "$target" != work ]; then
-    add_mcp "$target" context7 --transport http https://mcp.context7.com/mcp
-  fi
+  add_mcp "$target" context7 --transport http https://mcp.context7.com/mcp
 done
-
-if [ -d "$WORK_DIR" ] && claude_for work mcp get context7 >/dev/null 2>&1; then
-  log "[work] Removing MCP server: context7"
-  claude_for work mcp remove --scope user context7 ||
-    warn "[work] Could not remove context7 at user scope; check: CLAUDE_CONFIG_DIR=$WORK_DIR claude mcp get context7"
-fi
 
 log "Claude Code tools configured for: ${TARGETS[*]}"
 log "Try: nono run --profile nolabs-ai/claude -- claude"

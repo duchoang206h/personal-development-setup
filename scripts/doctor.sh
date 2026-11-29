@@ -316,14 +316,13 @@ if [ "$WORK" -eq 1 ]; then
     else
       warn "Could not list work Claude plugins; run claude-work to sign in"
     fi
-    if CLAUDE_CONFIG_DIR="$CLAUDE_DIR" claude mcp get serena >/dev/null 2>&1; then
-      ok "work MCP: serena"
-    else
-      info "work MCP serena is not installed (optional: CLAUDE_TOOL_TARGETS=work ./scripts/install-claude-tools.sh)"
-    fi
-    if CLAUDE_CONFIG_DIR="$CLAUDE_DIR" claude mcp get context7 >/dev/null 2>&1; then
-      warn "work MCP context7 sends queries to a remote service (remove: CLAUDE_CONFIG_DIR=$CLAUDE_DIR claude mcp remove --scope user context7)"
-    fi
+    for server in serena context7; do
+      if CLAUDE_CONFIG_DIR="$CLAUDE_DIR" claude mcp get "$server" >/dev/null 2>&1; then
+        ok "work MCP: $server"
+      else
+        warn "work MCP $server is missing (run: ./install.sh tools)"
+      fi
+    done
   fi
   if [ -x "$HOME/.local/bin/claude-work" ]; then
     ok "claude-work launcher"

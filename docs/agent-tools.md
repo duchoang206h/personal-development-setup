@@ -20,24 +20,23 @@ Then install the local tools:
 
 `install.sh tools` installs the nono binary with the nono OpenCode and Claude
 Code packs, installs Serena with `uv`, registers the Serena and Context7 MCP
-servers with the default Claude Code profile, and runs the doctor. Context7 is a remote Model
+servers with Claude Code, and runs the doctor. Context7 is a remote Model
 Context Protocol (MCP) server. It needs no local install. The personal profile
 configuration already contains the Context7 entry.
 
 ### Claude Code
 
 `scripts/install-claude-tools.sh` adds `serena` and `context7` as user-scope
-MCP servers with `claude mcp add --scope user`. By default it adds them only to
-the default profile (`~/.claude`). The work profile is opt-in and gets Serena
-only. Context7 is remote, so it is never added there, and every run removes an
-existing user-scope entry. To add Serena to the work profile:
+MCP servers with `claude mcp add --scope user`. It configures the default
+profile (`~/.claude`) and the work profile (`~/.claude-work`) when that
+directory exists. Set `CLAUDE_TOOL_TARGETS` to choose profiles:
 
 ```sh
 CLAUDE_TOOL_TARGETS="work" ./scripts/install-claude-tools.sh
 ```
 
 Serena runs with `--context=claude-code`, which hides Serena tools that
-duplicate Claude Code's built-in tools. Other existing entries are left unchanged.
+duplicate Claude Code's built-in tools. Existing entries are left unchanged.
 Set `NONO_SKIP_CLAUDE_PACK=1` to skip the nono Claude Code pack. Run Claude
 Code in the sandbox with:
 

@@ -147,15 +147,22 @@ for p in property-based-testing differential-review; do
 done
 
 echo "# Claude tools"
-new_home; mkdir -p "$H/.claude-work"; touch "$H/mcp/.claude-work-context7"
-check "default tools install succeeds" run ./scripts/install-claude-tools.sh
-check "existing work Context7 is removed" grep -qx "$H/.claude-work|mcp remove --scope user context7" "$H/claude.log"
-check "default run adds nothing to work" not grep -q "^$H/.claude-work|mcp add" "$H/claude.log"
-check "default profile still gets Context7" grep -q '^default|mcp add .*context7' "$H/claude.log"
+new_home; mkdir -p "$H/.claude-work" "$H/other"; touch "$H/mcp/.claude-work-context7"
+check "tools install succeeds" run CLAUDE_CONFIG_DIR="$H/other" ./scripts/install-claude-tools.sh
+check "existing work Context7 is kept" not grep -q 'mcp remove' "$H/claude.log"
+check "existing work Context7 is not added twice" not grep -q "^$H/.claude-work|mcp add .*context7" "$H/claude.log"
+check "installed work profile gets Serena" grep -q "^$H/.claude-work|mcp add .*serena" "$H/claude.log"
+check "default profile gets Context7" grep -q '^default|mcp add .*context7' "$H/claude.log"
+check "caller's profile gets no tools" not grep -q "^$H/other|" "$H/claude.log"
 new_home; mkdir -p "$H/.claude-work"
-run CLAUDE_TOOL_TARGETS=work ./scripts/install-claude-tools.sh >/dev/null 2>&1
-check "work opt-in adds Serena" grep -q "^$H/.claude-work|mcp add .*serena" "$H/claude.log"
-check "work opt-in never adds Context7" not grep -q 'mcp add .*context7' "$H/claude.log"
+run ./scripts/install-claude-tools.sh >/dev/null 2>&1
+check "installed work profile gets Context7" grep -q "^$H/.claude-work|mcp add .*context7" "$H/claude.log"
+new_home
+run ./scripts/install-claude-tools.sh >/dev/null 2>&1
+check "work tools are skipped without a work profile" not grep -q "^$H/.claude-work|" "$H/claude.log"
+new_home; mkdir -p "$H/.claude-work"
+run CLAUDE_TOOL_TARGETS=default ./scripts/install-claude-tools.sh >/dev/null 2>&1
+check "CLAUDE_TOOL_TARGETS can leave out work" not grep -q "^$H/.claude-work|" "$H/claude.log"
 
 echo "# personal"
 new_home
