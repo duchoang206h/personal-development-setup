@@ -43,7 +43,11 @@ development-setup/
 │   ├── install-claude-tools.sh
 │   ├── doctor.sh
 │   ├── lib.sh
+│   ├── versions.sh             # pinned pstack and skills CLI versions
+│   ├── sync-settings.py        # merges required work settings
+│   ├── check-profile-files.sh  # guards profiles/ against stray files
 │   └── shell/                  # claude-work, opencode-personal, fm-personal, fm-work, dsh-superagent
+├── tests/smoke.sh              # offline installer tests
 └── docs/
     ├── architecture.md
     ├── agent-tools.md
@@ -51,6 +55,7 @@ development-setup/
     ├── work-claude.md
     ├── firstmate.md
     ├── dsh-superagent.md
+    ├── per-project-skills.md
     └── skills.md
 ```
 
@@ -73,9 +78,10 @@ opencode
 ./bootstrap.sh
 ```
 
-The installers are idempotent. Existing regular files are moved to
-`~/.local/state/development-setup/backups/<timestamp>/` before a symlink replaces them.
-Existing symlinks are replaced without a backup.
+The installers are idempotent. Existing files, and symlinks
+that point outside this repo, are moved to
+`~/.local/state/development-setup/backups/<timestamp>/` before they are replaced.
+Symlinks into this repo are replaced without a backup.
 
 ## Optional agent tools
 
@@ -88,7 +94,8 @@ current library documentation.
 ```
 
 `install.sh tools` installs nono and Serena, registers Serena and Context7 with
-Claude Code, then runs the doctor. The personal
+the default Claude Code profile, then runs the doctor. It adds nothing to the work
+profile and removes a user-scope Context7 entry found there. The personal
 configuration already contains the Context7 entry. The command does not need a
 Context7 key. See [Agent tools](docs/agent-tools.md) for context cost, removal,
 and limits.
@@ -161,8 +168,11 @@ Useful skills and commands:
 - Firstmate homes live under `~/.local/share/firstmate/`, outside this repo.
 - `install-work.sh` does not bypass corporate policy. If your organization manages
   Claude Code settings, managed settings still win.
-- Review third-party skills and plugins before use. The installers pin Superpowers
-  to `v7.0.0`; pstack follows its main branch.
+- Review third-party skills and plugins before use. The Trail of Bits
+  skills and pstack are each pinned to one commit in both profiles. For pstack, each harness uses its own copy from that commit, so their contents can differ. The `skills` CLI and OpenCode's
+  Superpowers (`v7.0.0`) are pinned too. Not pinned: stow and simple-english (OpenCode), the other
+  Claude plugins (including Superpowers), and the firstmate checkout, which has
+  its own updater.
 - Context7 is a remote service. Prompts and library queries leave the machine
   when the agent uses it.
 - nono is a sandbox. It lowers risk but does not prove that a command is safe.

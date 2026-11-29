@@ -26,16 +26,18 @@ claude-work
 `install.sh work`:
 
 - creates `~/.claude-work`
-- links `CLAUDE.md`, `settings.json`, `agents/`, `commands/`
+- links `CLAUDE.md` and each file in `agents/` and `commands/`
+- merges the required settings into a private `settings.json` (needs `python3`)
+- links each skill in `profiles/claude-work/skills/`
 - links the vendored `stow` and `redshift-guide` skills
 - installs the `claude-work` and `fm-work` launchers
 - if `claude` is installed, adds the official marketplace and installs:
   - `superpowers@claude-plugins-official`
   - `pyright-lsp@claude-plugins-official` (needs `pyright` on PATH)
   - `security-guidance@claude-plugins-official`
-  - `pr-review-toolkit@claude-plugins-official`
   - `astronomer-data@astronomer`
-  - `pstack@cursor-plugins`
+  - `pstack@cursor-plugins`, `property-based-testing@trailofbits`, and
+    `differential-review@trailofbits`, pinned in `scripts/versions.sh`
 
 The first `claude-work` run asks you to sign in with the work account. Verify the
 active account with `/status`.
@@ -48,14 +50,19 @@ the local profile intact. Remove the plugin block from the script if needed; the
 repo-managed commands, reviewer, settings, and `stow` skill still work.
 
 Do not copy work credentials, session history, or repository data into this
-repo. The installer only links configuration files.
+repo. The installer links configuration files and merges `settings.json`.
 
 ## What is configured
 
 ### `settings.json`
 
-- Denies reads of common secret files (`.env`, `.env.local`, `.env.production`,
-  `secrets/**`).
+- Denies reads of `.env`, `.env.*`, and `secrets/**` at any depth. This also blocks
+  `.env.example`. These rules are not a sandbox: a shell command or script may
+  still read those files. Use a sandbox such as nono for stronger isolation.
+- Asks before `git push`, creating or merging a PR with `gh`, `aws` commands, and
+  common Terraform, kubectl, and Helm changes. An unattended `fm-work` worker stops and
+  waits at these prompts. Other ways to run these actions may not match.
+- Pins the `cursor-plugins` (pstack) and `trailofbits` marketplaces.
 - Disables AI co-author trailers.
 - Keeps local session history for 30 days.
 
@@ -75,7 +82,8 @@ requirements, and a rule to ask before push/PR/deploy actions.
 ### Plugins
 
 - Superpowers (official marketplace).
-- pyright-lsp, security-guidance, pr-review-toolkit (official marketplace).
+- pyright-lsp and security-guidance (official marketplace).
+- property-based-testing and differential-review (Trail of Bits, pinned).
 - astronomer-data (Astronomer marketplace): Airflow DAG authoring, testing,
   debugging, 2-to-3 migration, and lineage.
 - pstack (Cursor plugin marketplace; its Claude Code adapter).
@@ -90,7 +98,9 @@ effects.
 ./install.sh skills --target work # refresh local stow link
 ```
 
-Plugin updates are managed by Claude Code's marketplace mechanism. Use
+To update a pinned plugin, review the upstream changes, then set the same commit in
+`scripts/versions.sh` and `profiles/claude-work/settings.json`. Other plugin
+updates are managed by Claude Code's marketplace mechanism. Use
 `claude-work` then `/plugin` or `claude plugin update`.
 
 ## Verify
