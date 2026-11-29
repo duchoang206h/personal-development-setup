@@ -18,6 +18,7 @@ usage: install-firstmate.sh [--personal|--work]
 
 Environment overrides:
   FIRSTMATE_ROOT            firstmate checkout (default ~/projects/firstmate)
+  FIRSTMATE_REPO_URL        clone URL (default private duchoang206h/firstmate fork)
   FIRSTMATE_PERSONAL_HOME   personal operational home
   FIRSTMATE_WORK_HOME       work operational home
 EOF
@@ -31,6 +32,7 @@ check_target_platform
 require git
 
 FM_ROOT="${FIRSTMATE_ROOT:-$HOME/projects/firstmate}"
+FM_REPO_URL="${FIRSTMATE_REPO_URL:-https://github.com/duchoang206h/firstmate.git}"
 if [ "$MODE" = "work" ]; then
   FM_HOME="${FIRSTMATE_WORK_HOME:-$HOME/.local/share/firstmate/work}"
   HARNESS="claude"
@@ -43,12 +45,17 @@ fi
 BIN="$HOME/.local/bin"
 
 if [ ! -d "$FM_ROOT/.git" ]; then
-  log "Cloning firstmate into $FM_ROOT"
+  log "Cloning firstmate from $FM_REPO_URL into $FM_ROOT"
   mkdir -p "$(dirname -- "$FM_ROOT")"
-  git clone https://github.com/kunchenguid/firstmate.git "$FM_ROOT"
+  git clone "$FM_REPO_URL" "$FM_ROOT"
 else
   log "Using existing firstmate checkout: $FM_ROOT"
-  git -C "$FM_ROOT" rev-parse --short HEAD 2>/dev/null | sed 's/^/    HEAD /'
+  REMOTE_URL="$(git -C "$FM_ROOT" remote get-url origin 2>/dev/null || true)"
+  if [ -n "$REMOTE_URL" ] && [ "$REMOTE_URL" != "$FM_REPO_URL" ]; then
+    warn "Existing checkout uses $REMOTE_URL, not $FM_REPO_URL"
+    warn "To repoint it: git -C '$FM_ROOT' remote set-url origin '$FM_REPO_URL'"
+  fi
+  git -C "$FM_ROOT" rev-parse --short HEAD 2>/dev/null | sed 's/^/    HEAD /' || true
 fi
 
 log "Preparing $MODE firstmate home: $FM_HOME"

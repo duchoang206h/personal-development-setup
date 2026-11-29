@@ -9,7 +9,9 @@ It is not a model or a standalone CLI. The checkout is the product.
 
 ## What this repo installs
 
-- Shared firstmate code: `~/projects/firstmate`
+- Shared firstmate code: `~/projects/firstmate`, cloned from the private
+  [`duchoang206h/firstmate`](https://github.com/duchoang206h/firstmate) fork.
+  The fork carries the Slack Relay connector that upstream does not have.
 - Personal operational home: `~/.local/share/firstmate/personal`
 - Work operational home: `~/.local/share/firstmate/work`
 - Launchers:
@@ -29,6 +31,11 @@ is shared so updates happen once.
 The script clones the checkout if needed, creates the home directories, sets the
 runtime backend to `tmux`, sets the crew harness (`opencode` for personal,
 `claude` for work), seeds `data/captain.md`, and installs the launcher.
+
+The clone URL defaults to `https://github.com/duchoang206h/firstmate.git`.
+Set `FIRSTMATE_REPO_URL` to use a different URL. An existing checkout is reused
+as-is; if its `origin` points somewhere else, the installer warns and prints the
+`git remote set-url` command to repoint it.
 
 It does not pull updates automatically and does not overwrite a backend or
 harness choice you changed later.
